@@ -1,0 +1,1 @@
+ALTER TABLE "cupom" DROP CONSTRAINT IF EXISTS "cupom_codigo_unique";
