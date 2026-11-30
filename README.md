@@ -7,8 +7,9 @@ check-in e relatórios. Projeto da disciplina de Banco de Dados II — UDESC.
   PostgreSQL da Fase 1 foi substituído; a aplicação não depende mais dele.
 - Relatório da migração (modelo de documentos, decisões, consultas SQL →
   MongoDB): [`ducktix/docs/migracao-postgresql-mongodb.md`](ducktix/docs/migracao-postgresql-mongodb.md)
-- Documento da entrega da Fase 1 (domínio, esquema relacional, dicionário de
-  dados): [`ENTREGA.md`](ENTREGA.md)
+- Documento da entrega (domínio, esquema conceitual, dicionário de dados das
+  coleções MongoDB, relatórios): [`ENTREGA.md`](ENTREGA.md). O documento da
+  Fase 1, com o esquema relacional, está na branch `postgresql`.
 
 ## Onde está cada item da entrega (Fase 2)
 
@@ -24,7 +25,7 @@ Estrutura do repositório:
 
 ```text
 README.md                 este arquivo (instruções)
-ENTREGA.md                documento da entrega da Fase 1
+ENTREGA.md                documento da entrega (Fase 2, MongoDB)
 ducktix/                  a aplicação
   src/                    código-fonte (Next.js + TypeScript)
   database/               scripts do MongoDB (criação do banco e seed)
@@ -442,7 +443,7 @@ por uma API REST.
 |---|---|
 | [`ducktix/docs/migracao-postgresql-mongodb.md`](ducktix/docs/migracao-postgresql-mongodb.md) | relatório da migração para o MongoDB (Fase 2) |
 | [`ducktix/database/README.md`](ducktix/database/README.md) | scripts do banco: criação, seed, índices |
-| [`ENTREGA.md`](ENTREGA.md) | documento da entrega da Fase 1: domínio, esquema conceitual, dicionário de dados |
+| [`ENTREGA.md`](ENTREGA.md) | documento da entrega: domínio, esquema conceitual, dicionário de dados das coleções, relatórios |
 | [`ducktix/docs/README.md`](ducktix/docs/README.md) | índice da documentação técnica |
 | [`ducktix/docs/diagramas/`](ducktix/docs/diagramas) | diagrama entidade-relacionamento (PNG, SVG e fonte Mermaid) |
 

@@ -89,5 +89,5 @@ Actions, Server Components e Route Handlers são adaptadores de entrada.
 ## Documentação
 
 O índice em `docs/README.md` aponta para modelagem, fluxos, funcionalidades,
-estado atual e a migração para MongoDB. O documento formal da Fase 1 fica em
-`../ENTREGA.md`.
+estado atual e a migração para MongoDB. O documento formal da entrega (Fase 2) fica em
+`../ENTREGA.md`; o da Fase 1 está na branch `postgresql`.

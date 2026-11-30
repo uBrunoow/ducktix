@@ -3,7 +3,7 @@
 Esta pasta reúne a documentação técnica e acadêmica do estado atual do
 projeto. Na **Fase 2** a persistência passou a ser MongoDB: comece por
 [`migracao-postgresql-mongodb.md`](migracao-postgresql-mongodb.md). O
-documento formal da Fase 1 está em `../../ENTREGA.md`.
+documento formal da entrega (Fase 2) está em `../../ENTREGA.md`.
 
 Os documentos de modelagem relacional (`modelo-conceitual.md`,
 `modelo-logico.md`, `modelo-mudancas.md`) e os planos em `superpowers/`

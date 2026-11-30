@@ -3,18 +3,20 @@
 Disciplina: Banco de Dados II — UDESC
 Equipe: Bruno Werner
 
-**Vídeo de demonstração:** <https://youtu.be/fovdRduLR8Y>
 **Repositório (público):** <https://github.com/uBrunoow/ducktix>
+**Vídeo de demonstração — Fase 2:** _link a incluir após a publicação no YouTube (não listado)_
+**Vídeo de demonstração — Fase 1:** <https://youtu.be/fovdRduLR8Y>
 
-> **Fase 1** — banco relacional PostgreSQL · **Fase 2** — banco NoSQL MongoDB.
->
-> Na Fase 2 o PostgreSQL foi **substituído** pelo MongoDB, e a aplicação passou
-> a operar só sobre ele. As seções 1 a 4 descrevem o domínio e o modelo
-> relacional da Fase 1 — a base da modelagem —; a
-> [seção 9](#9-fase-2--banco-nosql-mongodb) mostra como cada parte ficou no
-> MongoDB: collections, documentos, restrições e os mesmos relatórios
-> reescritos como agregações. Os arquivos do PostgreSQL (DDL, migrations e
-> backup) estão preservados em `ducktix/database/legacy-postgres/`.
+> **Fase 2 — banco NoSQL MongoDB.** Este documento descreve o sistema como ele
+> é entregue na Fase 2: o PostgreSQL da Fase 1 foi **substituído** por um banco
+> equivalente orientado a documentos (**MongoDB 8**), e a aplicação passou a
+> operar só sobre ele. Domínio e esquema conceitual (seções 1 e 2) são os
+> mesmos da Fase 1; o esquema lógico (seção 3), as operações da aplicação
+> (seção 4) e o banco (seção 5) são os do MongoDB. O que mudou em relação à
+> Fase 1 está resumido no [Apêndice A](#apêndice-a--migração-a-partir-da-fase-1).
+> O documento da Fase 1, com o esquema relacional, segue na branch
+> `postgresql` do repositório, e os artefatos do PostgreSQL estão preservados
+> em `ducktix/database/legacy-postgres/`.
 
 ## Onde está cada item da entrega
 
@@ -22,34 +24,27 @@ Equipe: Bruno Werner
 
 | Exigência | Onde |
 |---|---|
-| (a) Código-fonte da aplicação (operando sobre o MongoDB) | `ducktix/src/` — repositórios em `ducktix/src/server/*/infrastructure/mongo-*.ts` |
-| (b) Scripts de criação do banco de dados | `ducktix/database/criar-banco.js` (collections, validação e índices) e `ducktix/database/scripts/seed.mjs` (dados iniciais) — ver [9.7](#97-scripts-de-criação-e-dados) |
+| (a) Código-fonte da aplicação, operando sobre o MongoDB | `ducktix/src/` — acesso ao banco em `ducktix/src/server/*/infrastructure/mongo-*.ts` |
+| (b) Scripts de criação do banco de dados | `ducktix/database/criar-banco.js` (coleções, validadores e índices) e `ducktix/database/scripts/seed.mjs` (dados iniciais) — seção [5](#5-banco-de-dados) |
 | (c) Instruções de compilação e execução | `README.md` (raiz do repositório) — resumidas na seção [6](#6-instruções-de-compilação-e-execução) |
+| Demonstração | vídeo da Fase 2 (link acima) |
 
-**Fase 1 — item 1, documento de texto**
+**Documento**
 
-| Exigência | Seção |
+| Item | Seção |
 |---|---|
-| (a) Introdução explicativa do domínio de informação | [1](#1-introdução-ao-domínio-de-informação) |
-| (b) Esquema conceitual | [2](#2-esquema-conceitual) |
-| (c) Esquema lógico na forma de dicionário de dados | [3](#3-esquema-lógico-relacional--dicionário-de-dados) |
-| Link do repositório | [7](#7-repositório-do-projeto) |
-
-**Fase 1 — item 2, repositório**
-
-| Exigência | Onde |
-|---|---|
-| (a) Código-fonte da aplicação | `ducktix/src/` |
-| (b) Backup do banco de dados | `ducktix/database/legacy-postgres/backup.sql` |
-| (c) Instruções de compilação e execução | `README.md` (raiz do repositório) — resumidas na seção [6](#6-instruções-de-compilação-e-execução) |
+| Introdução ao domínio de informação | [1](#1-introdução-ao-domínio-de-informação) |
+| Esquema conceitual | [2](#2-esquema-conceitual) |
+| Esquema lógico (MongoDB) na forma de dicionário de dados | [3](#3-esquema-lógico--modelo-de-documentos-mongodb) |
+| Aplicação: CRUD, processos e relatórios sobre o MongoDB | [4](#4-a-aplicação) |
 
 **Requisitos da aplicação**
 
 | Exigência | Seção | Situação |
 |---|---|---|
-| CRUD de todas as tabelas de entidade | [4.2](#42-crud-das-tabelas-de-entidade) | parcial — ver [8.2](#82-pendente) |
-| Processo de negócio para todas as tabelas associativas | [4.3](#43-processos-de-negócio-das-tabelas-associativas) | 6 de 6 |
-| Mínimo de 3 relatórios com associação de mais de uma tabela | [4.4](#44-relatórios-do-sistema) | 3 de 3 |
+| CRUD de todas as entidades | [4.2](#42-crud-das-entidades) | parcial — ver [8.2](#82-pendente) |
+| Processo de negócio para todas as associações (antigas tabelas associativas) | [4.3](#43-processos-de-negócio-das-associações) | 6 de 6 |
+| Mínimo de 3 relatórios cruzando mais de uma entidade | [4.4](#44-relatórios-do-sistema) | 3 de 3 |
 | Banco com dados previamente inseridos | [5](#5-banco-de-dados) | ✅ |
 | Interface final não pode ser REST | [4.1](#41-interface-final) | ✅ interface gráfica |
 
@@ -97,7 +92,7 @@ real:
   pode comprar 3 ingressos nominais a 3 amigos diferentes, e cada um deles
   existe como participante próprio.
 - **Inscrições**: o vínculo participante × evento, criado na confirmação do
-  pedido — uma inscrição por unidade comprada. É a tabela central dos
+  pedido — uma inscrição por unidade comprada. É a entidade central dos
   relatórios de ocupação, presença e receita.
 - **Ingressos**: cada inscrição materializa um ingresso com código único, que
   vira o QR apresentado na entrada.
@@ -109,8 +104,8 @@ real:
 
 Regras de negócio que o modelo sustenta: um evento publicado precisa de
 informações mínimas; a quantidade vendida de um lote nunca ultrapassa as vagas
-(concorrência de venda resolvida com travamento de linha na Fase 1 e com
-update condicional atômico na Fase 2); o preço pago é
+(a concorrência de venda é resolvida no banco, com um update condicional
+atômico); o preço pago é
 histórico e não muda se o lote for reajustado; um ingresso só é emitido após a
 confirmação do pedido; e presença é um fato datado, distinto de estar inscrito
 — quem não comparece é o *no-show*, que o relatório precisa evidenciar.
@@ -175,8 +170,7 @@ Notação pé-de-galinha: `||` exatamente um, `o|` zero ou um, `|{` um ou mais,
 
 1. **Participante não é usuário.** São entidades separadas porque o comprador
    (sempre um `USUARIO`) pode emitir ingressos nominais a terceiros sem conta
-   no sistema. Quando o participante tem conta, `participante.usuario_id` a
-   referencia.
+   no sistema. O vínculo com quem pagou fica no pedido (`compradorId`).
 2. **Carrinho não é entidade própria.** É o `PEDIDO` com status `aberto` —
    modelar um "carrinho" separado duplicaria itens e preços.
 3. **Inscrição é a associativa central.** Ela liga participante, evento, item de
@@ -185,715 +179,55 @@ Notação pé-de-galinha: `||` exatamente um, `o|` zero ou um, `|{` um ou mais,
    cupom a partir da página do evento, o que gera a linha em `CUPOM_EVENTO`. O
    mesmo código pode existir em eventos diferentes, mas não duas vezes no mesmo
    evento, e o checkout só aceita o cupom no evento vinculado.
-5. **Relações 1:1 viram colunas, não tabelas.** Dados de cobrança pertencem ao
-   pedido e dados profissionais pertencem ao participante: em ambos os casos a
-   cardinalidade é 1:1 e o dado nunca é lido sem a entidade dona, então uma
-   tabela à parte só acrescentaria um JOIN sem ganho de integridade.
-6. **Não há cadastro de locais.** O endereço do evento é texto livre na própria
-   tabela `evento` — a plataforma não reutiliza locais entre eventos.
+5. **Relações 1:1 ficam dentro da entidade dona.** Dados de cobrança pertencem
+   ao pedido e dados profissionais pertencem ao participante: em ambos os casos
+   a cardinalidade é 1:1 e o dado nunca é lido sem a entidade dona, então eles
+   são campos (ou subdocumentos) dela, não estruturas à parte.
+6. **Não há cadastro de locais.** O endereço do evento é texto livre no próprio
+   evento — a plataforma não reutiliza locais entre eventos.
 7. **Estado transitório do carrinho fica no pedido.** Enquanto o pedido está
-   `aberto`, `pedido.cupom_id` guarda o cupom digitado e
-   `pedido.participantes_rascunho` guarda o formulário de participantes ainda
+   `aberto`, `pedidos.cupomId` guarda o cupom digitado e
+   `pedidos.participantesRascunho` guarda o formulário de participantes ainda
    não enviado. O fato definitivo só é gravado na confirmação (`USO_DE_CUPOM`,
    `PARTICIPANTE`, `INSCRICAO`).
-
 ---
 
-## 3. Esquema Lógico Relacional — Dicionário de Dados
-
-**SGBD (Fase 1):** PostgreSQL 16. **DDL executável:** `ducktix/database/legacy-postgres/schema.sql`.
-
-Convenções: tabelas no singular em `snake_case`; PK `id` do tipo `UUID` com
-`gen_random_uuid()`; valores monetários em **centavos** (`INTEGER`), nunca
-ponto flutuante; datas em `TIMESTAMPTZ`; toda FK indexada.
-
-Legenda: `PK` chave primária · `FK` chave estrangeira · `UK` única ·
-`NN` não nulo · `CK` verificação · `DF` padrão.
-
-### 3.1 `usuario`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK, DF gen_random_uuid() | Identificador |
-| nome | VARCHAR(120) | NN | Nome de exibição |
-| email | VARCHAR(160) | NN, UK | Login e contato |
-| senha_hash | VARCHAR(255) | NN | Hash da senha |
-| papel | VARCHAR(20) | NN, CK ∈ {participante, organizador} | Área de acesso |
-| cpf_cnpj | VARCHAR(14) | NULL, CK length ∈ {11,14} | Só dígitos |
-| foto_url | TEXT | NULL | Foto de perfil |
-| criado_em | TIMESTAMPTZ | NN, DF now() | Cadastro |
-
-### 3.2 `organizador`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| usuario_id | UUID | FK → usuario CASCADE, NULL, UK | Conta dona do perfil; um usuário = no máx. um organizador. Nulo para organizadores só de exibição (dados de demonstração) |
-| nome_fantasia | VARCHAR(140) | NN | Nome na vitrine |
-| documento | VARCHAR(14) | NULL | CNPJ/CPF |
-| email_contato | VARCHAR(160) | NULL | Contato público |
-
-### 3.3 `participante`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| usuario_id | UUID | FK → usuario SET NULL, NULL | Nulo quando não tem conta |
-| nome | VARCHAR(80) | NN | Nome |
-| sobrenome | VARCHAR(80) | NN | Sobrenome |
-| email | VARCHAR(160) | NN | Contato |
-| cpf | VARCHAR(11) | NULL | Só dígitos |
-| celular | VARCHAR(20) | NULL | Telefone |
-| nome_cracha | VARCHAR(80) | NULL | Nome no crachá |
-| linkedin / github | VARCHAR(200) | NULL | Perfis profissionais |
-| empresa | VARCHAR(140) | NULL | Onde trabalha |
-| segmento / cargo | VARCHAR(80) | NULL | Segmento e cargo |
-| nivel | VARCHAR(40) | NULL | Experiência |
-
-### 3.4 `token_redefinicao_senha`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| token | VARCHAR(120) | PK | Token enviado |
-| usuario_id | UUID | FK → usuario CASCADE, NN | Dono |
-| expira_em | TIMESTAMPTZ | NN | Validade |
-
-### 3.5 `categoria`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| nome | VARCHAR(60) | NN, UK | Nome exibido |
-| slug | VARCHAR(60) | NN, UK | Identificador de URL |
-
-### 3.6 `evento`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| organizador_id | UUID | FK → organizador, NN | Responsável |
-| slug | VARCHAR(160) | NN, UK | URL pública; não muda ao renomear |
-| nome | VARCHAR(140) | NN | Título |
-| descricao | TEXT | NN | HTML sanitizado |
-| local | VARCHAR(160) | NULL | Endereço em texto livre; nulo se online |
-| modalidade | VARCHAR(12) | NN, CK ∈ {presencial, online, hibrido} | Como acontece |
-| formato_online | VARCHAR(20) | NULL, CK ∈ {ao-vivo, videoconferencia, desafio-virtual, conteudo-digital} | Só online/híbrido |
-| status | VARCHAR(12) | NN, DF 'rascunho', CK ∈ {rascunho, publicado, encerrado, cancelado} | Publicação |
-| visibilidade | VARCHAR(12) | NN, DF 'publico', CK ∈ {publico, nao-listado} | Listagem |
-| comeca_em | TIMESTAMPTZ | NN | Início |
-| termina_em | TIMESTAMPTZ | NN, CK > comeca_em | Término |
-| imagem_url | TEXT | NULL | Banner |
-| is_highlighted | BOOLEAN | NN, DF false | Destaque na vitrine |
-| criado_em | TIMESTAMPTZ | NN, DF now() | Criação |
-
-**CK compostas:** `modalidade='online'` ⇔ `local IS NULL` (online não tem
-local; presencial e híbrido exigem); `modalidade='presencial'` ⇔
-`formato_online IS NULL` (online e híbrido precisam dizer como a parte online
-acontece).
-
-### 3.7 `evento_categoria` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| evento_id | UUID | PK, FK → evento CASCADE | Evento |
-| categoria_id | UUID | PK, FK → categoria CASCADE | Categoria |
-
-**Processo de negócio:** classificar evento.
-
-### 3.8 `lote`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| evento_id | UUID | FK → evento CASCADE, NN | Evento dono |
-| nome | VARCHAR(60) | NN | "Lote 1", "Pista" |
-| preco_centavos | INTEGER | NN, CK ≥ 0 | 0 = gratuito |
-| vagas | INTEGER | NN, CK > 0 | Ofertadas |
-| vendidos | INTEGER | NN, DF 0, CK ≥ 0 | Contador |
-| inicia_em | TIMESTAMPTZ | NULL | Abertura da venda; nulo = desde a publicação |
-| encerra_em | TIMESTAMPTZ | NULL | Fechamento da venda; nulo = até o evento começar |
-| ordem | SMALLINT | NN, DF 0 | Exibição |
-| — | — | **CK vendidos ≤ vagas** | Invariante da venda |
-| — | — | CK encerra_em > inicia_em (quando ambos preenchidos) | Janela de venda coerente |
-| — | — | UK (evento_id, nome) | Nome único no evento |
-
-### 3.9 `pedido`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| comprador_id | UUID | FK → usuario, NN | Quem paga |
-| status | VARCHAR(12) | NN, DF 'aberto', CK ∈ {aberto, confirmado, cancelado} | Estado |
-| criado_em | TIMESTAMPTZ | NN, DF now() | Criação |
-| reservado_ate | TIMESTAMPTZ | NULL | Reserva de 30 min |
-| confirmado_em | TIMESTAMPTZ | NULL | Confirmação |
-| cobranca_cpf | VARCHAR(11) | NULL | CPF do comprador |
-| cobranca_cep | VARCHAR(8) | NULL | Só dígitos |
-| cobranca_logradouro | VARCHAR(160) | NULL | Rua |
-| cobranca_numero / _complemento | VARCHAR(20) / (80) | NULL | Endereço |
-| cobranca_bairro | VARCHAR(80) | NULL | Bairro |
-| cobranca_cidade | VARCHAR(80) | NULL | Cidade |
-| cobranca_uf | CHAR(2) | NULL | UF |
-| cupom_id | UUID | FK → cupom, NULL | Cupom aplicado enquanto o pedido está aberto |
-| participantes_rascunho | JSONB | NULL | Rascunho do formulário de participantes (só com o pedido aberto) |
-| — | — | CK cobrança: se `status='confirmado'`, CPF, CEP, logradouro, cidade e UF vêm todos preenchidos ou todos nulos | Pedido gratuito não tem cobrança; pedido pago tem cobrança completa |
-
-### 3.10 `item_pedido` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| pedido_id | UUID | FK → pedido CASCADE, NN | Pedido |
-| lote_id | UUID | FK → lote, NN | Lote comprado |
-| quantidade | INTEGER | NN, CK > 0 | Unidades |
-| preco_unitario_centavos | INTEGER | NN, CK ≥ 0 | **Preço congelado** |
-| — | — | UK (pedido_id, lote_id) | Não duplica lote |
-
-**Processo de negócio:** adicionar ao carrinho.
-
-### 3.11 `pagamento`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| pedido_id | UUID | FK → pedido CASCADE, NN | Pedido |
-| metodo | VARCHAR(10) | NN, CK ∈ {cartao, pix, boleto} | Instrumento |
-| status | VARCHAR(12) | NN, DF 'pendente', CK ∈ {pendente, aprovado, recusado, estornado} | Estado |
-| valor_centavos | INTEGER | NN, CK ≥ 0 | Valor cobrado |
-| codigo_externo | VARCHAR(200) | NULL | Pix / linha digitável |
-| criado_em | TIMESTAMPTZ | NN, DF now() | Geração |
-| pago_em | TIMESTAMPTZ | NULL | Compensação |
-
-### 3.12 `cupom`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| codigo | VARCHAR(24) | NN | Código digitado no checkout. Único dentro de cada evento — regra validada pela aplicação ao criar o cupom, pois o evento fica em `cupom_evento` |
-| tipo_desconto | VARCHAR(12) | NN, CK ∈ {percentual, fixo} | Natureza |
-| valor | INTEGER | NN, CK > 0 | 1–100 (%) ou centavos |
-| valido_de | TIMESTAMPTZ | NN | Início |
-| valido_ate | TIMESTAMPTZ | NN, CK > valido_de | Fim |
-| limite_uso | INTEGER | NN, CK > 0 | Teto |
-| usos | INTEGER | NN, DF 0, CK usos ≤ limite_uso | Contador |
-| ativo | BOOLEAN | NN, DF true | Desativação manual |
-| criado_em | TIMESTAMPTZ | NN, DF now() | Criação |
-| — | — | CK percentual ⇒ valor ≤ 100 | Não passa de 100% |
-
-### 3.13 `cupom_evento` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| cupom_id | UUID | PK, FK → cupom CASCADE | Cupom |
-| evento_id | UUID | PK, FK → evento CASCADE | Evento em que vale |
-
-**Processo de negócio:** restringir a campanha por vínculo explícito em
-`cupom_evento`. O mesmo código pode existir em eventos diferentes.
-
-### 3.14 `uso_de_cupom` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| cupom_id | UUID | FK → cupom, NN | Cupom |
-| pedido_id | UUID | FK → pedido CASCADE, NN | Pedido |
-| evento_id | UUID | FK → evento, NN | Evento do rateio |
-| desconto_centavos | INTEGER | NN, CK ≥ 0 | Concedido |
-| usado_em | TIMESTAMPTZ | NN, DF now() | Momento |
-| — | — | UK (cupom_id, pedido_id, evento_id) | Uma linha por trio |
-
-**Processo de negócio:** aplicar cupom, com desconto rateado por evento.
-
-### 3.15 `inscricao` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| evento_id | UUID | FK → evento, NN | Evento |
-| participante_id | UUID | FK → participante, NN | Quem ocupa a vaga |
-| item_pedido_id | UUID | FK → item_pedido CASCADE, NN | Item que originou |
-| lote_id | UUID | FK → lote, NN | Lote comprado |
-| preco_pago_centavos | INTEGER | NN, CK ≥ 0 | Valor da vaga |
-| status | VARCHAR(12) | NN, DF 'ativa', CK ∈ {ativa, cancelada} | Estado |
-| como_conheceu | VARCHAR(120) | NULL | Origem declarada |
-| inscrito_em | TIMESTAMPTZ | NN, DF now() | Data |
-| — | — | UK (evento_id, participante_id, item_pedido_id) | Sem duplicata |
-
-**Processo de negócio:** emitir ingresso / inscrever participante.
-
-### 3.16 `ingresso`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| inscricao_id | UUID | FK → inscricao CASCADE, NN, UK | 1:1 |
-| codigo | VARCHAR(64) | NN, UK | Conteúdo do QR |
-| status | VARCHAR(12) | NN, DF 'emitido', CK ∈ {emitido, utilizado, cancelado} | Estado |
-| emitido_em | TIMESTAMPTZ | NN, DF now() | Emissão |
-
-### 3.17 `check_in` *(associativa)*
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| ingresso_id | UUID | FK → ingresso CASCADE, NN, UK | Ingresso validado |
-| operador_id | UUID | FK → usuario SET NULL, NULL | Quem operou a portaria |
-| realizado_em | TIMESTAMPTZ | NN, DF now() | Entrada |
-
-**Processo de negócio:** realizar check-in. O `UNIQUE` garante uma entrada por ingresso.
-
-### 3.18 `cancelamento_de_inscricao`
-
-| Coluna | Tipo | Restrições | Descrição |
-|---|---|---|---|
-| id | UUID | PK | Identificador |
-| inscricao_id | UUID | FK → inscricao CASCADE, NN | Inscrição |
-| motivo | VARCHAR(200) | NULL | Justificativa |
-| status | VARCHAR(12) | NN, DF 'solicitado', CK ∈ {solicitado, aprovado, negado} | Trâmite |
-| solicitado_em | TIMESTAMPTZ | NN, DF now() | Abertura |
-| resolvido_em | TIMESTAMPTZ | NULL | Fechamento |
-
-### 3.19 Entidades vs. associativas
-
-| Tipo | Tabelas |
-|---|---|
-| **Entidade** (CRUD — ver situação em 4.2) | `usuario`, `organizador`, `participante`, `token_redefinicao_senha`, `categoria`, `evento`, `lote`, `pedido`, `pagamento`, `cupom`, `ingresso`, `cancelamento_de_inscricao` |
-| **Associativa** (processo de negócio) | `evento_categoria`, `item_pedido`, `cupom_evento`, `uso_de_cupom`, `inscricao`, `check_in` |
-
-### 3.20 Normalização
-
-O esquema está na **3ª Forma Normal**:
-
-- **1FN** — atributos atômicos: endereço de cobrança decomposto em colunas;
-  lotes em tabela própria (não lista dentro do evento); categorias via
-  associativa (não coluna multivalorada). A única exceção é
-  `pedido.participantes_rascunho` (JSONB), justificada abaixo.
-- **2FN** — sem dependência parcial: as associativas de chave composta
-  (`evento_categoria`, `cupom_evento`) só contêm as chaves; as demais usam chave
-  substituta com `UNIQUE` declarado à parte.
-- **3FN** — sem dependência transitiva: `evento` guarda `organizador_id` e as
-  categorias por FK, não os nomes; `inscricao` não repete dados do participante.
-  Relações 1:1 (cobrança no pedido, dados profissionais no participante) são
-  colunas da própria entidade: dependem só da chave, sem transitividade.
-
-**Denormalizações deliberadas**, cada uma justificada:
-
-| Coluna | Motivo |
-|---|---|
-| `lote.vendidos` | Contador materializado — é a linha travada (`SELECT … FOR UPDATE`) na transação de venda. Recalcular por `COUNT` a cada leitura de vitrine seria caro. |
-| `cupom.usos` | Idem: o teto é verificado a cada aplicação. |
-| `item_pedido.preco_unitario_centavos` | **Não é redundância** — é fato temporal. Reajuste do lote não altera pedido antigo. |
-| `inscricao.lote_id`, `inscricao.preco_pago_centavos` | Alcançáveis via `item_pedido`, mas presentes para evitar dois JOINs em tabela de milhões de linhas nos relatórios. |
-| `pedido.participantes_rascunho` (JSONB) | Não é dado do domínio: é o formulário do checkout salvo enquanto o pedido está aberto. Na confirmação vira linhas em `participante` e `inscricao`, que são normalizadas. |
-| `pedido.cupom_id` | Cupom digitado e ainda não usado. O registro definitivo do uso é `uso_de_cupom`, gravado só na confirmação. |
-
-### 3.21 Índices
-
-`idx_evento_status_comeca`, `idx_evento_highlighted`, `idx_evento_organizador`,
-`idx_lote_evento`, `idx_pedido_comprador`, `idx_item_pedido_pedido`,
-`idx_item_pedido_lote`, `idx_pagamento_pedido`, `idx_inscricao_evento`,
-`idx_inscricao_participante`, `idx_inscricao_lote`, `idx_ingresso_codigo`,
-`idx_check_in_ingresso`, `idx_uso_cupom_cupom`, `idx_uso_cupom_evento`,
-`idx_evento_categoria_cat`.
-
----
-
-## 4. A Aplicação
-
-### 4.1 Interface final
-
-A interface final é uma **aplicação web com interface gráfica**, construída em
-Next.js (App Router) + TypeScript. As operações de escrita são executadas por
-**Server Actions** — funções que rodam no servidor e são invocadas diretamente
-pelos formulários da interface.
-
-> [!important] Sobre a exigência "REST não será aceito como interface final"
-> O sistema **não expõe uma API REST como interface final**. A interface é a
-> própria aplicação gráfica, e a camada de aplicação
-> (`src/server/*/application/`) é chamada diretamente pelas Server Actions. A
-> rota HTTP existente em `src/app/api/uploads` é apenas um adaptador auxiliar
-> para upload de arquivos.
-
-A arquitetura em camadas isola o domínio da infraestrutura:
-
-```
-domain/            regras de negócio puras (sem SQL, HTTP ou React)
-application/       casos de uso — orquestram domínio + ports
-ports/             interfaces de repositório
-infrastructure/    implementações concretas
-```
-
-Foi essa separação que tornou a Fase 2 (NoSQL) uma troca de
-`infrastructure/`: os repositórios Drizzle/PostgreSQL deram lugar a
-repositórios MongoDB que implementam as mesmas interfaces, e domínio, casos de
-uso e telas não mudaram (seção [9](#9-fase-2--banco-nosql-mongodb)).
-
-### 4.2 CRUD das tabelas de entidade
-
-O enunciado define CRUD como **cadastro, consulta, atualização e remoção**. A
-matriz abaixo declara a situação de cada uma das 12 tabelas de entidade.
-
-| # | Tabela | C | R | U | D | Onde na aplicação |
-|---|---|:--:|:--:|:--:|:--:|---|
-| 1 | `usuario` | ✅ | ✅ | ✅ | ⬜ | `/register`, `/login`, `/account` (perfil, foto e senha) |
-| 2 | `evento` | ✅ | ✅ | ✅ | ✅ | `/organizer/events/new`, `/organizer/events`, `/organizer/events/{id}/edit` (editar, publicar, despublicar, cancelar e excluir) |
-| 3 | `lote` | ✅ | ✅ | ✅ | ✅ | `/organizer/events/{id}/lotes` — editar e excluir só sem vendas |
-| 4 | `cupom` | ✅ | ✅ | 🟡 | ⬜ | `/organizer/events/{id}/coupons` — atualização limitada a ativar/desativar |
-| 5 | `pedido` | ✅ | ✅ | ✅ | 🟡 | carrinho → `/checkout/{id}` → pagamento; remoção lógica (status `cancelado`) |
-| 6 | `pagamento` | ✅ | ✅ | — | — | gerado e consultado em `/checkout/{id}/payment` |
-| 7 | `ingresso` | ✅ | ✅ | ✅ | — | emitido na confirmação; `/my-tickets`; muda para `utilizado` no check-in |
-| 8 | `participante` | ✅ | ✅ | ⬜ | ⬜ | criado no checkout; listado em `/organizer/events/{id}/attendees` |
-| 9 | `cancelamento_de_inscricao` | ✅ | ✅ | ✅ | — | solicitado em `/my-tickets/{id}`; decidido em `/organizer/events/{id}/cancellations` |
-| 10 | `token_redefinicao_senha` | ✅ | ✅ | — | ✅ | `/forgot-password`, `/reset-password` (entidade interna) |
-| 11 | `organizador` | 🟡 | ✅ | ⬜ | ⬜ | criado junto com o primeiro evento da conta; sem tela própria |
-| 12 | `categoria` | ⬜ | ✅ | ⬜ | ⬜ | consumida na criação de evento e na vitrine; **sem tela de cadastro** |
-
-✅ implementado · 🟡 parcial · ⬜ pendente · — não se aplica (registro
-histórico, que não deve ser alterado ou apagado)
-
-> [!warning] Situação declarada honestamente
-> A aplicação **ainda não cobre o CRUD completo de todas as tabelas de
-> entidade**. As lacunas estão na seção [8.2](#82-pendente).
-
-### 4.3 Processos de negócio das tabelas associativas
-
-Cada uma das 6 tabelas associativas tem um processo de negócio próprio — não um
-CRUD genérico.
-
-| # | Associativa | Relaciona | Processo de negócio | Situação | Onde |
-|---|---|---|---|:--:|---|
-| 1 | `item_pedido` | pedido × lote | **Adicionar ao carrinho** — valida se o lote está aberto, congela o preço unitário e abre a reserva de 30 min | ✅ | `/events/{slug}` |
-| 2 | `inscricao` | participante × evento × item de pedido | **Emitir ingresso** — na confirmação, cria uma inscrição por unidade comprada, nominal ao participante informado, e debita as vagas do lote | ✅ | `/checkout/{id}/payment` |
-| 3 | `uso_de_cupom` | cupom × pedido × evento | **Aplicar cupom** — valida janela, limite e restrição por evento; no fechamento rateia o desconto entre os eventos do pedido | ✅ | `/checkout/{id}` |
-| 4 | `cupom_evento` | cupom × evento | **Restringir campanha** — o cupom é criado dentro do evento e só vale nele; pode ser ativado/desativado por evento | ✅ | `/organizer/events/{id}/coupons/new` |
-| 5 | `evento_categoria` | evento × categoria | **Classificar evento** — define em que trilhas da vitrine o evento aparece | ✅ | assistente de criação e filtros da vitrine |
-| 6 | `check_in` | ingresso × usuário operador | **Realizar check-in** — valida que o ingresso está emitido, é do evento certo e ainda não foi usado; então marca presença | ✅ | `/organizer/events/{id}/check-in` |
-
-✅ implementado · 🟡 parcial · ⬜ pendente
-
-Detalhamento dos processos implementados:
-
-**Adicionar ao carrinho** (`src/server/ticketing/application/carrinho.ts`)
-Localiza ou cria o pedido aberto do participante, valida `loteEstaAberto`,
-congela `preco_unitario_centavos` e grava a reserva. Um pedido aberto com
-reserva vencida é cancelado e um novo é criado.
-
-**Emitir ingresso** (`src/server/ticketing/application/checkout.ts`)
-Numa única transação lógica: registra a venda em cada lote (incrementa
-`vendidos`), cria uma `inscricao` por unidade e emite o `ingresso`
-correspondente. A restrição `CHECK (vendidos <= vagas)` é a garantia final de
-que a concorrência não vende a mesma vaga duas vezes.
-
-**Aplicar cupom** (`aplicarCupom` / `confirmarPedido`)
-Valida validade, limite de uso e `cupomValeParaEvento`. Na confirmação grava uma
-linha em `uso_de_cupom` por evento do pedido, com o desconto rateado pelo peso
-de cada evento no total.
-
-### 4.4 Relatórios do sistema
-
-Os três relatórios são **por evento** e ficam nas abas da página do evento no
-painel do organizador (`/organizer/events/{id}`). Cada um cruza mais de uma
-tabela.
-
-| # | Relatório | Onde | Tabelas cruzadas | Métricas |
-|---|---|---|---|---|
-| 1 | **Participação** | aba *Participantes* e *Visão geral* | `evento` × `inscricao` × `ingresso` × `check_in` (+ `participante` na lista nominal) | inscritos, presentes, ausentes (*no-show*), taxa de presença, ocupação |
-| 2 | **Vendas por lote** | aba *Visão geral* | `evento` × `lote` × `item_pedido` × `pedido` | vendidos, vagas, ocupação, receita, ticket médio |
-| 3 | **Cupons do evento** | aba *Cupons* | `cupom` × `cupom_evento` × `uso_de_cupom` × `pedido` | usos, aproveitamento do limite, pedidos com desconto, desconto concedido |
-
-O SQL equivalente de cada relatório, parametrizado pelo evento. Para rodar no
-`psql`: `psql -d ducktix -v evento_id=<uuid do evento> -f relatorio.sql`.
-
-**Relatório 1 — Participação:**
-
-```sql
-SELECT e.nome                                                          AS evento,
-       count(*) FILTER (WHERE i.status = 'ativa')                      AS inscritos,
-       count(ci.id)                                                     AS presentes,
-       count(*) FILTER (WHERE i.status = 'ativa' AND ci.id IS NULL)     AS ausentes,
-       round(100.0 * count(ci.id)
-             / NULLIF(count(*) FILTER (WHERE i.status = 'ativa'), 0))  AS presenca_pct,
-       round(100.0 * count(*) FILTER (WHERE i.status = 'ativa')
-             / (SELECT sum(vagas) FROM lote WHERE evento_id = e.id))   AS ocupacao_pct
-FROM evento e
-JOIN      inscricao i  ON i.evento_id    = e.id
-JOIN      ingresso  g  ON g.inscricao_id = i.id
-LEFT JOIN check_in  ci ON ci.ingresso_id = g.id
-WHERE e.id = :'evento_id'
-GROUP BY e.id, e.nome;
-```
-
-**Relatório 2 — Vendas por lote** (só pedidos confirmados; receita bruta, antes
-de cupons):
-
-```sql
-SELECT l.nome                                                   AS lote,
-       l.vagas,
-       coalesce(sum(ip.quantidade), 0)                          AS vendidos,
-       round(100.0 * coalesce(sum(ip.quantidade), 0) / l.vagas) AS ocupacao_pct,
-       (coalesce(sum(ip.quantidade * ip.preco_unitario_centavos), 0)
-        / 100.0)::numeric(12, 2)                                AS receita,
-       (sum(ip.quantidade * ip.preco_unitario_centavos)
-        / NULLIF(sum(ip.quantidade), 0) / 100.0)::numeric(12, 2) AS ticket_medio
-FROM evento e
-JOIN lote l ON l.evento_id = e.id
-LEFT JOIN (item_pedido ip
-           JOIN pedido p ON p.id = ip.pedido_id AND p.status = 'confirmado')
-       ON ip.lote_id = l.id
-WHERE e.id = :'evento_id'
-GROUP BY l.id, l.nome, l.vagas, l.ordem
-ORDER BY l.ordem;
-```
-
-**Relatório 3 — Cupons do evento:**
-
-```sql
-SELECT c.codigo,
-       c.tipo_desconto,
-       c.usos,
-       c.limite_uso,
-       round(100.0 * c.usos / c.limite_uso)                     AS aproveitamento_pct,
-       count(DISTINCT p.id)                                     AS pedidos,
-       (coalesce(sum(u.desconto_centavos), 0) / 100.0)::numeric(12, 2) AS desconto_concedido
-FROM cupom_evento ce
-JOIN      cupom        c ON c.id       = ce.cupom_id
-LEFT JOIN uso_de_cupom u ON u.cupom_id = c.id AND u.evento_id = ce.evento_id
-LEFT JOIN pedido       p ON p.id       = u.pedido_id AND p.status = 'confirmado'
-WHERE ce.evento_id = :'evento_id'
-GROUP BY c.id, c.codigo, c.tipo_desconto, c.usos, c.limite_uso
-ORDER BY c.usos DESC;
-```
-
-Exemplo no banco de entrega, evento *Festival de Inverno Tardio*: 1.084
-inscritos, 921 presentes, 163 ausentes (85% de presença, 43% de ocupação); lote
-*Inteira* com 612 ingressos vendidos e R$ 55.080,00 de receita.
-
-Na Fase 2 os mesmos três relatórios são agregações do MongoDB, com os mesmos
-resultados — ver [9.5](#95-os-três-relatórios-no-mongodb).
-
----
-
-## 5. Banco de Dados
-
-O banco acompanha o repositório **com dados previamente inseridos**, conforme
-exigido. Contagem por tabela na Fase 1 (na Fase 2, os mesmos registros estão
-distribuídos nas collections da seção [9.7](#97-scripts-de-criação-e-dados)):
-
-| Tabela | Registros |
-|---|---|
-| usuario | 29 |
-| organizador | 28 |
-| participante | 9.111 |
-| categoria | 13 |
-| evento | 30 |
-| evento_categoria | 30 |
-| lote | 39 |
-| pedido | 3.643 |
-| item_pedido | 3.645 |
-| pagamento | 3.643 |
-| cupom | 4 |
-| cupom_evento | 3 |
-| inscricao | 9.111 (8.864 ativas, 247 canceladas) |
-| ingresso | 9.111 |
-| check_in | 4.779 |
-| uso_de_cupom | 0 (os usos são gerados ao comprar com cupom na aplicação) |
-| cancelamento_de_inscricao | 0 (idem, ao solicitar cancelamento) |
-| token_redefinicao_senha | 0 |
-
-Receita total representada: **R$ 730.715,00** · Taxa de presença média: **84%**
-nos 16 eventos já realizados.
-
-> Todos os dados são **sintéticos**. Nenhuma pessoa, organizador ou evento
-> existe; os e-mails usam o domínio `example.com`, reservado pela RFC 2606 e
-> não entregável.
-
-### 5.1 Arquivos
-
-Arquivos da Fase 1, hoje em `ducktix/database/legacy-postgres/`:
-
-| Arquivo | Conteúdo |
-|---|---|
-| `schema.sql` | DDL do esquema — versão executável do dicionário da seção 3 |
-| `seed.sql` | Carga dos dados de demonstração |
-| `backup.sql` | **Backup do banco** (`pg_dump` 16, texto puro, sem compactação), item 2(b) da Fase 1. Na Fase 2 é a fonte de dados do seed do MongoDB |
-| `gerar-seed.mjs` | Gerador do `seed.sql` a partir da fixture da aplicação |
-| `drizzle-migrations/` | Migrations do Drizzle usadas na Fase 1 |
-
-O `seed.sql` foi **gerado** por `gerar-seed.mjs`, não escrito à mão, a partir
-da fixture de dados que a aplicação usava antes de passar a ler do banco. Todas
-as contas usam a senha de demonstração `ducktix123`, gravada com o mesmo hash
-scrypt do login.
-
-**Contas para a avaliação** (senha `ducktix123`):
-`prefeitura-de-urubici@example.com` (organizador do *Festival de Inverno
-Tardio*, evento com vendas, check-ins e cupom) e `comprador@example.com`
-(participante).
-
----
-
-## 6. Instruções de Compilação e Execução
-
-Instruções completas, com a lista de ferramentas necessárias e como
-instalá-las, em `README.md` (raiz do repositório) — item 2(c) da entrega.
-Resumo:
-
-### 6.1 Requisitos
-
-Git, Node.js 20+, pnpm 10+ (ou npm 10+) e Docker com Docker Compose (que
-fornece o MongoDB 8). Sem Docker, um MongoDB 7+ instalado localmente ou um
-cluster MongoDB Atlas também serve. **PostgreSQL não é mais necessário.**
-
-### 6.2 Banco de dados
-
-```bash
-git clone https://github.com/uBrunoow/ducktix.git
-cd ducktix/ducktix
-docker compose up -d mongo
-cp .env.example .env.local
-pnpm install
-pnpm db:setup     # collections, validação $jsonSchema e índices
-pnpm db:seed      # dados de demonstração
-```
-
-Conferência:
-
-```bash
-docker compose exec mongo mongosh ducktix --quiet --eval 'printjson({eventos: db.eventos.countDocuments(), inscricoesAtivas: db.inscricoes.countDocuments({status: "ativa"}), checkIns: db.inscricoes.countDocuments({checkIn: {$ne: null}})})'
-```
-
-Esperado: **30 eventos, 8.864 inscrições ativas, 4.779 check-ins** — os mesmos
-números da Fase 1.
-
-### 6.3 Aplicação
-
-```bash
-pnpm build
-pnpm start       # http://localhost:3000
-pnpm test        # 44 testes de integração contra o MongoDB
-```
-
-Para desenvolvimento, `pnpm dev` no lugar de `build` + `start`.
-
-### 6.4 Roteiro de demonstração
-
-**Participante (vitrine):** `/events` → escolher evento → selecionar lote →
-`/checkout/{id}` (dados dos participantes, cupom, cobrança, método) →
-`/checkout/{id}/payment` (QR do Pix ou boleto) → `/my-tickets` (QR de entrada).
-
-**Organizador (back-office):** `/organizer` (indicadores) →
-`/organizer/events` (lista com ocupação e receita) →
-`/organizer/events/{id}` (visão geral, vendas por lote) → abas *Lotes*,
-*Pedidos*, *Participantes*, *Check-in*, *Cupons* e *Cancelamentos* →
-`/organizer/events/{id}/edit`.
-
----
-
-## 7. Repositório do Projeto
-
-**Link:** <https://github.com/uBrunoow/ducktix> (público)
-
-**Vídeo de demonstração:** <https://youtu.be/fovdRduLR8Y>
-
-O repositório contém:
-
-| Item exigido | Fase 1 | Fase 2 |
+## 3. Esquema Lógico — Modelo de Documentos (MongoDB)
+
+**SGBD:** MongoDB 8 (local via Docker; MongoDB Atlas em produção), acessado
+pelo driver oficial `mongodb` para Node.js, sem ODM.
+**Script de criação:** `ducktix/database/criar-banco.js` — cria as coleções com
+validador `$jsonSchema` (`validationLevel: strict`, `validationAction: error`)
+e os índices. Os tipos dos documentos na aplicação estão em
+`ducktix/src/server/db/colecoes.ts`.
+
+### 3.1 Do esquema conceitual às coleções
+
+A modelagem partiu de **como a aplicação lê os dados**, não de uma coleção por
+entidade:
+
+- **Embutir** (*embedding*) o que aparece junto numa tela, tem tamanho limitado
+  e muda junto com o documento dono: lotes e categorias no evento; itens,
+  pagamentos e cobrança no pedido; vínculo com eventos e histórico de usos no
+  cupom; participante, ingresso, check-in e cancelamentos na inscrição.
+- **Referenciar** (por id) o que cresce sem limite ou é consultado por outro
+  caminho: inscrições não ficam dentro do evento (um evento passa de mil
+  inscrições, e cada uma recebe check-in separadamente) nem dentro do pedido
+  (a lista de inscritos é consultada e paginada por evento).
+- **Cópias controladas** (*referência estendida*): o nome do organizador no
+  evento e o nome do lote na inscrição evitam leituras extras nas telas mais
+  acessadas. O nome do lote não diverge porque lote com venda não pode ser
+  editado.
+
+| Coleção | Entidades e associações do esquema conceitual | Como ficaram |
 |---|---|---|
-| (a) Código-fonte da aplicação | `ducktix/src/` | `ducktix/src/` |
-| (b) Banco de dados | backup `ducktix/database/legacy-postgres/backup.sql` | scripts `ducktix/database/criar-banco.js` e `ducktix/database/scripts/seed.mjs` |
-| (c) Instruções de compilação e execução | `README.md` (raiz) | `README.md` (raiz) |
-
-Nenhum arquivo está compactado. O link deve permanecer público e sem alterações
-após a defesa.
-
----
-
-## 8. Situação da Implementação
-
-Declaração honesta do que está pronto e do que falta, para que a avaliação
-possa ser feita sobre o estado real do sistema.
-
-### 8.1 Completo
-
-- Esquema conceitual e lógico normalizado (3FN), com dicionário de dados.
-- Banco PostgreSQL criado, populado e com backup — validado por restauração
-  em base limpa e pela execução da aplicação sobre ela.
-- Regras de negócio garantidas por `CHECK`/`UNIQUE` no banco, não apenas em
-  código: estoque do lote, coerência entre modalidade e local, cobrança
-  completa ou ausente em pedido confirmado, teto de uso de cupom, um check-in
-  por ingresso.
-- 6 de 6 processos de negócio das tabelas associativas.
-- Os 3 relatórios exigidos, com interface e SQL equivalente.
-- CRUD completo de `evento` e `lote`; fluxo de cancelamento de inscrição
-  (solicitar e decidir).
-- Interface gráfica completa da vitrine e do back-office.
-- **Fase 2:** aplicação operando só sobre o MongoDB, com as 18 tabelas
-  remodeladas em 7 collections, as restrições da Fase 1 reproduzidas em
-  validadores `$jsonSchema`, índices e updates condicionais, os 3 relatórios
-  reescritos como agregações e 44 testes de integração.
-
-### 8.2 Pendente
-
-| Pendência | Impacto na avaliação |
-|---|---|
-| **Remoção (Delete)** de `usuario`, `cupom`, `participante`, `organizador` e `categoria` | O enunciado define CRUD incluindo remoção |
-| **Edição completa de `cupom`** | Hoje só é possível ativar/desativar |
-| **Edição de `participante`** | Dados ficam como informados no checkout |
-| **CRUD de `categoria`** | Tabela de entidade sem tela de cadastro |
-| **CRUD de `organizador`** | Criado junto com o primeiro evento; sem tela própria |
-
-`pagamento`, `ingresso` e `cancelamento_de_inscricao` são registros históricos:
-não têm remoção por decisão de projeto, para preservar a integridade dos
-pedidos e dos relatórios.
-
-O detalhamento técnico dessas pendências está em
-`ducktix/docs/modelo-mudancas.md`, seção 7.
-
----
-
-## 9. Fase 2 — Banco NoSQL (MongoDB)
-
-Enunciado da Fase 2: *substituir o banco de dados por um banco equivalente em
-um modelo NoSQL e ajustar a aplicação (requisições e consultas ao banco) para
-operar sobre o novo banco.*
-
-O banco escolhido foi o **MongoDB 8**, orientado a documentos, acessado pelo
-driver oficial `mongodb` para Node.js. Relatório técnico completo, com cada
-consulta SQL e a sua equivalente: `ducktix/docs/migracao-postgresql-mongodb.md`.
-
-### 9.1 Do modelo relacional ao modelo de documentos
-
-A modelagem não copiou cada tabela para uma collection. Ela partiu de **como a
-aplicação lê os dados**: o que aparece junto numa tela fica junto num
-documento (*embedding*), e o que cresce sem limite ou é consultado por outro
-caminho fica em documento próprio, ligado por id (*referencing*).
-
-| Collection | Tabelas da Fase 1 | Como ficou |
-|---|---|---|
-| `usuarios` | `usuario`, `organizador` | organizador **embutido** (1:1, sempre lido com o usuário) |
-| `tokensRedefinicaoSenha` | `token_redefinicao_senha` | separada; índice **TTL** apaga os tokens vencidos |
-| `categorias` | `categoria` | separada (lista de filtros da vitrine) |
-| `eventos` | `evento`, `lote`, `evento_categoria` | lotes e categorias **embutidos**; organizador como **referência estendida** (id + nome) |
-| `cupons` | `cupom`, `cupom_evento`, `uso_de_cupom` | eventos válidos (`eventosIds`) e histórico de usos **embutidos** |
-| `pedidos` | `pedido`, `item_pedido`, `pagamento` | itens, pagamentos e cobrança **embutidos** |
-| `inscricoes` | `inscricao`, `participante`, `ingresso`, `check_in`, `cancelamento_de_inscricao` | um documento por ingresso nominal, com tudo embutido; **referencia** o evento e o pedido |
-
-**18 tabelas → 7 collections.** As principais decisões:
-
-- **Inscrições não ficam dentro do evento.** Um evento passa de mil inscrições
-  (o *Festival de Inverno Tardio* tem 1.084) e cada uma recebe check-in e
-  cancelamento separadamente. Embutir faria cada check-in reescrever um
-  documento enorme e disputado.
-- **Inscrições não ficam dentro do pedido.** A lista de inscritos é
-  consultada **por evento** e paginada; dentro dos pedidos, montar essa lista
-  exigiria desmontar todos os pedidos a cada página.
-- **Participante virou subdocumento.** Na Fase 1, cada ingresso já criava a
-  sua própria linha de `participante` (o portador do ingresso, sem conta), sem
-  reaproveitamento — o dado só existia em função da inscrição.
-- **Lotes ficam dentro do evento.** São poucos por evento, aparecem em toda
-  página do evento e mudam junto com ele.
-- **Cópias controladas:** o nome do organizador no evento e o nome do lote na
-  inscrição evitam leituras extras nas telas mais acessadas. O nome do lote
-  não diverge porque lote com venda não pode ser editado (regra da Fase 1).
+| `usuarios` | USUARIO, ORGANIZADOR | organizador **embutido** (1:1, sempre lido com o usuário) |
+| `tokensRedefinicaoSenha` | token de redefinição de senha | documento próprio; índice **TTL** apaga os vencidos |
+| `categorias` | CATEGORIA | documento próprio (lista de filtros da vitrine) |
+| `eventos` | EVENTO, LOTE, EVENTO_CATEGORIA | lotes e categorias **embutidos**; organizador como referência estendida |
+| `cupons` | CUPOM, CUPOM_EVENTO, USO_DE_CUPOM | eventos válidos (`eventosIds`) e histórico de usos **embutidos** |
+| `pedidos` | PEDIDO, ITEM_PEDIDO, PAGAMENTO | itens, pagamentos e cobrança **embutidos** |
+| `inscricoes` | INSCRICAO, PARTICIPANTE, INGRESSO, CHECK_IN, CANCELAMENTO | um documento por ingresso nominal, com tudo **embutido**; **referencia** evento e pedido |
 
 ```text
 usuarios ──(organizador.usuarioId)──< eventos >──(eventosIds)── cupons
@@ -903,173 +237,374 @@ usuarios ──(organizador.usuarioId)──< eventos >──(eventosIds)── 
 pedidos ──(pedidoId, itemPedidoId)──< inscricoes (eventoId) >───┘
 ```
 
-`>` marca o lado "muitos"; tudo o que não aparece no diagrama está embutido.
+`>` marca o lado "muitos"; o que não aparece no diagrama está embutido.
 
-### 9.2 Exemplos de documentos
+**Convenções:** coleções no plural em `camelCase`; `_id` do tipo **string**
+com UUID v4 gerado pela aplicação (não `ObjectId`), para que ids de URLs,
+sessões e QR codes sejam estáveis; subdocumentos com identidade própria (lote,
+item, pagamento, uso de cupom, cancelamento) também têm `_id`; dinheiro em
+**centavos** inteiros (`int`/`long`), nunca ponto flutuante; datas como
+`date` (UTC).
 
-Documentos reais do banco de demonstração (ids encurtados).
+**Legenda:** `R` obrigatório (`required`) · `N` aceita `null` · `E` enumeração ·
+`UK` índice único · `→` referência a outra coleção · `[]` array de
+subdocumentos · `{}` subdocumento.
 
-**Evento** — o que no PostgreSQL exigia `evento` + JOIN com `organizador` +
-consultas em `lote` e `evento_categoria` agora é uma leitura só:
+### 3.2 `usuarios`
 
-```js
-// db.eventos.findOne({ slug: "festival-de-inverno-tardio" })
-{
-  _id: "13880925-…",
-  slug: "festival-de-inverno-tardio",
-  nome: "Festival de Inverno Tardio",
-  local: "Urubici · SC",
-  modalidade: "presencial", formatoOnline: null,
-  status: "publicado", visibilidade: "publico",
-  comecaEm: ISODate("…"), terminaEm: ISODate("…"),
-  isHighlighted: false,
-  organizador: { id: "6511f0eb-…", usuarioId: "891c844b-…", nome: "Prefeitura de Urubici" },
-  categorias: [ { id: "4486ef05-…", nome: "Música" } ],
-  lotes: [
-    { _id: "6e97b5ec-…", nome: "Solidário", precoCentavos: 0,    vagas: 500,  vendidos: 500, ordem: 0, … },
-    { _id: "…",          nome: "Inteira",   precoCentavos: 9000, vagas: 2000, vendidos: 612, ordem: 1, … }
-  ]
-}
-```
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID do usuário |
+| nome | string | R, máx. 120 | Nome de exibição |
+| email | string | R, máx. 160, **UK** | Login e contato |
+| senhaHash | string | R, máx. 255 | Hash scrypt da senha |
+| papel | string | R, E {participante, organizador} | Área de acesso |
+| cpfCnpj | string | N, padrão `^([0-9]{11}\|[0-9]{14})$` | Só dígitos |
+| fotoUrl | string | N | Foto de perfil (Vercel Blob) |
+| criadoEm | date | R | Cadastro |
+| organizador | {} | N | Perfil de organizador (1:1); nasce no primeiro evento da conta |
+| organizador.id | string | R | Id do perfil (copiado nos eventos) |
+| organizador.nomeFantasia | string | R, máx. 140 | Nome na vitrine |
+| organizador.documento | string | N | CNPJ/CPF |
+| organizador.emailContato | string | N | Contato público |
 
-**Pedido** — `pedido` + `item_pedido` + `pagamento` + as 8 colunas
-`cobranca_*`:
+### 3.3 `tokensRedefinicaoSenha`
 
-```js
-{
-  _id: "a280ead6-…", compradorId: "533da962-…", status: "confirmado",
-  criadoEm: ISODate("…"), confirmadoEm: ISODate("…"), reservadoAte: null, cupomId: null,
-  cobranca: { cpf: "12345678909",
-              endereco: { cep: "88010000", logradouro: "Rua Bocaiuva", numero: "12",
-                          bairro: "Centro", cidade: "Florianópolis", uf: "SC", complemento: "" } },
-  itens: [ { _id: "ca0d3dfd-…", loteId: "16580d18-…", eventoId: "926114a6-…",
-             quantidade: 1, precoUnitarioCentavos: 4900 } ],
-  pagamentos: [ { _id: "…", metodo: "pix", status: "aprovado", valorCentavos: 4900,
-                  criadoEm: ISODate("…"), pagoEm: ISODate("…"), codigoExterno: null } ]
-}
-```
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | O próprio token (chave) |
+| usuarioId | string | R, → `usuarios` | Dono do token |
+| expiraEm | date | R, **índice TTL** | O MongoDB remove o documento ao vencer |
 
-**Inscrição** — `inscricao` + `participante` + `ingresso` + `check_in` +
-`cancelamento_de_inscricao`. Na Fase 1, uma linha da lista de inscritos saía de
-um JOIN de sete tabelas; agora é este documento:
+### 3.4 `categorias`
 
-```js
-{
-  _id: "d2800446-…",
-  eventoId: "926114a6-…", pedidoId: "6805b9d9-…", itemPedidoId: "aacf080f-…", compradorId: "533da962-…",
-  lote: { id: "16580d18-…", nome: "Lote 1" },
-  precoPagoCentavos: 4900, status: "ativa", inscritoEm: ISODate("…"),
-  pedidoCriadoEm: ISODate("…"), pedidoConfirmadoEm: ISODate("…"),
-  participante: { nome: "Isabela", sobrenome: "Fernandes", email: "isabela.fernandes1@example.com",
-                  cpf: null, celular: null, nomeCracha: null, empresa: null, cargo: null, … },
-  ingresso: { id: "c1e15999-…", codigo: "semana-de-dados-2026-1", status: "utilizado", emitidoEm: ISODate("…") },
-  checkIn: { realizadoEm: ISODate("…"), operadorId: null },   // null = ainda não entrou
-  cancelamentos: []                                            // solicitações de cancelamento
-}
-```
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID |
+| nome | string | R, máx. 60, **UK** | Ex.: Música, Tecnologia |
+| slug | string | R, máx. 60, **UK** | Usado na URL da vitrine |
 
-**Cupom** — `cupom` + `cupom_evento` + `uso_de_cupom`:
+### 3.5 `eventos`
 
-```js
-{
-  _id: "1c421cd7-…", codigo: "INVERNO25", tipoDesconto: "percentual", valor: 25,
-  validoDe: ISODate("…"), validoAte: ISODate("…"), limiteUso: 200, usos: 0, ativo: true,
-  eventosIds: [ "13880925-…" ],   // antiga cupom_evento: o cupom só vale nestes eventos
-  historicoDeUsos: []             // antiga uso_de_cupom: { pedidoId, eventoId, descontoCentavos, usadoEm }
-}
-```
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID |
+| slug | string | R, máx. 160, **UK** | URL pública do evento |
+| nome | string | R, máx. 140 | Título |
+| descricao | string | R | Texto rico (HTML) |
+| local | string | N; ver regra *local × modalidade* | Endereço em texto livre |
+| modalidade | string | R, E {presencial, online, hibrido} | Formato do evento |
+| formatoOnline | string | N, E {ao-vivo, videoconferencia, desafio-virtual, conteudo-digital} | Como acontece a parte online |
+| status | string | R, E {rascunho, publicado, encerrado, cancelado} | Ciclo de publicação |
+| visibilidade | string | R, E {publico, nao-listado} | Aparece ou não na vitrine |
+| comecaEm / terminaEm | date | R; `terminaEm > comecaEm` | Período |
+| imagemUrl | string | N | Capa |
+| isHighlighted | bool | R | Destaque na vitrine |
+| criadoEm | date | R | Criação |
+| organizador | {} | R | Referência estendida ao organizador |
+| organizador.id | string | R | → `usuarios.organizador.id` |
+| organizador.usuarioId | string | N, → `usuarios` | Conta dona do evento |
+| organizador.nome | string | R | Cópia do nome fantasia (vitrine sem leitura extra) |
+| categorias | [] | R | Associação evento × categoria (N:N) |
+| categorias[].id / .nome | string | R | → `categorias`, com o nome copiado |
+| lotes | [] | R; nomes únicos no evento | Lotes de ingresso (1:N) |
+| lotes[]._id | string | R | UUID do lote (referenciado por itens e inscrições) |
+| lotes[].nome | string | R | Ex.: 1º lote, Meia |
+| lotes[].precoCentavos | int | R, ≥ 0 | Preço atual (0 = gratuito) |
+| lotes[].vagas | int | R, ≥ 1 | Capacidade do lote |
+| lotes[].vendidos | int | R, ≥ 0, `vendidos ≤ vagas` | Contador de vendas |
+| lotes[].iniciaEm / encerraEm | date | N; `encerraEm > iniciaEm` quando ambos existem | Janela de venda |
+| lotes[].ordem | int | R | Posição na fila de lotes |
 
-Os ids continuam sendo os UUIDs da Fase 1 (`_id` do tipo string), de modo que
-links, sessões e QR codes valem nas duas fases.
+Regras entre campos, no validador (`$expr`/`$or`), que equivalem aos `CHECK`s
+da Fase 1:
 
-### 9.3 Restrições: do DDL para o MongoDB
+- **período:** `terminaEm > comecaEm`;
+- **local × modalidade:** online ⇒ `local` nulo e `formatoOnline` preenchido;
+  presencial ⇒ `local` preenchido e `formatoOnline` nulo; híbrido ⇒ ambos
+  preenchidos;
+- **cada lote:** `vendidos ≤ vagas` e janela de venda coerente;
+- **nome do lote único no evento:** `$size` do conjunto de nomes = `$size` de
+  `lotes`.
 
-O MongoDB não tem `CREATE TABLE`, `CHECK` nem chave estrangeira. Cada tipo de
-restrição da Fase 1 tem um equivalente:
+### 3.6 `cupons`
 
-| PostgreSQL (Fase 1) | MongoDB (Fase 2) |
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID |
+| codigo | string | R, máx. 24 | Código digitado no checkout (único dentro de cada evento) |
+| tipoDesconto | string | R, E {percentual, fixo} | Tipo do desconto |
+| valor | int | R, ≥ 1; percentual ⇒ ≤ 100 | Percentual ou centavos |
+| validoDe / validoAte | date | R; `validoAte > validoDe` | Janela de validade |
+| limiteUso | int | R, ≥ 1 | Teto de usos |
+| usos | int | R, ≥ 0, `usos ≤ limiteUso` | Contador de usos |
+| ativo | bool | R | Pode ser desativado pelo organizador |
+| criadoEm | date | R | Criação |
+| eventosIds | [string] | R, → `eventos` | Associação cupom × evento: eventos onde o cupom vale |
+| historicoDeUsos | [] | R | Associação cupom × pedido × evento: um registro por uso |
+| historicoDeUsos[]._id | string | R | UUID do uso |
+| historicoDeUsos[].pedidoId | string | R, → `pedidos` | Pedido que usou |
+| historicoDeUsos[].eventoId | string | R, → `eventos` | Evento do desconto |
+| historicoDeUsos[].descontoCentavos | int | R, ≥ 0 | Desconto concedido nesse evento |
+| historicoDeUsos[].usadoEm | date | R | Momento da confirmação |
+
+O histórico fica embutido porque é limitado por `limiteUso`.
+
+### 3.7 `pedidos`
+
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID |
+| compradorId | string | R, → `usuarios` | Quem compra (sempre tem conta) |
+| status | string | R, E {aberto, confirmado, cancelado} | `aberto` é o carrinho |
+| criadoEm | date | R | Abertura |
+| reservadoAte | date | N | Fim da reserva de 30 min das vagas |
+| confirmadoEm | date | N | Confirmação |
+| cupomId | string | N, → `cupons` | Cupom digitado enquanto o pedido está aberto |
+| participantesRascunho | array | N | Formulário de participantes ainda não confirmado |
+| cobranca | {} | N; existe inteiro ou é nulo | Dados de cobrança (1:1) |
+| cobranca.cpf | string | R, 11 dígitos | CPF do pagador |
+| cobranca.endereco | {} | R: cep (máx. 8), logradouro, cidade, uf (2) | Endereço; numero, complemento e bairro opcionais |
+| itens | [] | R; um item por lote | Itens do pedido (associação pedido × lote) |
+| itens[]._id | string | R | UUID do item (referenciado pelas inscrições) |
+| itens[].loteId | string | R, → `eventos.lotes._id` | Lote comprado |
+| itens[].eventoId | string | R, → `eventos` | Evento do lote |
+| itens[].quantidade | int | R, ≥ 1 | Unidades |
+| itens[].precoUnitarioCentavos | int | R, ≥ 0 | Preço **congelado** no momento da compra |
+| pagamentos | [] | R | Tentativas de pagamento (1:N) |
+| pagamentos[]._id | string | R | UUID |
+| pagamentos[].metodo | string | R, E {cartao, pix, boleto} | Método |
+| pagamentos[].status | string | R, E {pendente, aprovado, recusado, estornado} | Situação |
+| pagamentos[].valorCentavos | int | R, ≥ 0 | Valor |
+| pagamentos[].codigoExterno | string | N | Id no gateway (simulado) |
+| pagamentos[].criadoEm / pagoEm | date | R / N | Datas |
+
+### 3.8 `inscricoes`
+
+Um documento por ingresso nominal.
+
+| Campo | Tipo BSON | Restrições | Descrição |
+|---|---|---|---|
+| _id | string | R | UUID da inscrição |
+| eventoId | string | R, → `eventos` | Evento |
+| pedidoId | string | R, → `pedidos` | Pedido de origem |
+| itemPedidoId | string | R, → `pedidos.itens._id` | Item de origem |
+| compradorId | string | R, → `usuarios` | Quem comprou |
+| lote | {} | R | `id` (→ `eventos.lotes._id`) e `nome` copiado |
+| precoPagoCentavos | int | R, ≥ 0 | Preço histórico pago |
+| status | string | R, E {ativa, cancelada} | Situação |
+| comoConheceu | string | N | Origem informada no checkout |
+| inscritoEm | date | R | Emissão |
+| pedidoCriadoEm / pedidoConfirmadoEm | date | R / N | Cópias do pedido, usadas para ordenar a lista de inscritos |
+| participante | {} | R | Quem ocupa a vaga (não precisa ter conta) |
+| participante.nome / sobrenome | string | R, máx. 80 | Nome |
+| participante.email | string | R, máx. 160 | Contato |
+| participante.cpf, celular, nomeCracha, linkedin, github, empresa, segmento, cargo, nivel | string | N | Dados pessoais e profissionais (1:1) |
+| ingresso | {} | R | Ingresso da inscrição (1:1) |
+| ingresso.id | string | R, **UK** | UUID do ingresso |
+| ingresso.codigo | string | R, máx. 64, **UK** | Conteúdo do QR Code |
+| ingresso.status | string | R, E {emitido, utilizado, cancelado} | Situação |
+| ingresso.emitidoEm | date | R | Emissão |
+| checkIn | {} | N | Entrada (0..1); `null` = ainda não entrou |
+| checkIn.realizadoEm | date | R | Momento da entrada |
+| checkIn.operadorId | string | N, → `usuarios` | Quem operou a portaria |
+| cancelamentos | [] | R | Solicitações de cancelamento (0..N) |
+| cancelamentos[]._id | string | R | UUID |
+| cancelamentos[].motivo | string | N, máx. 200 | Motivo |
+| cancelamentos[].status | string | R, E {solicitado, aprovado, negado} | Decisão |
+| cancelamentos[].solicitadoEm / resolvidoEm | date | R / N | Datas |
+
+### 3.9 Entidades e associações no modelo de documentos
+
+| Tipo | Onde está |
 |---|---|
-| `NOT NULL`, tipos, `varchar(n)`, `CHECK ... IN (...)` | validador `$jsonSchema` da collection (`required`, `bsonType`, `maxLength`, `enum`, `minimum`) |
-| `CHECK` entre colunas (ex.: `termina_em > comeca_em`) | `$expr` no validador |
-| `PRIMARY KEY`, `UNIQUE` | `_id` e índices únicos (`uk_usuarios_email`, `uk_eventos_slug`, `uk_inscricoes_codigo`…) |
-| `UNIQUE` dentro de um mesmo pai (ex.: nome do lote no evento) | condição no filtro do update que insere (`'lotes.nome': {$ne: nome}`) |
-| `FOREIGN KEY ... ON DELETE CASCADE` | subdocumentos embutidos saem junto com o documento |
-| `FOREIGN KEY` sem cascade (restrição) | checagem no repositório antes de excluir |
-| `SELECT ... FOR UPDATE` e transações | update condicional atômico num único documento |
+| **Entidade** com documento próprio | `usuarios`, `tokensRedefinicaoSenha`, `categorias`, `eventos`, `cupons`, `pedidos`, `inscricoes` |
+| **Entidade** embutida | organizador (em `usuarios`), lote (em `eventos`), pagamento (em `pedidos`), participante, ingresso e cancelamento (em `inscricoes`) |
+| **Associação** | evento × categoria → `eventos.categorias`; pedido × lote → `pedidos.itens`; cupom × evento → `cupons.eventosIds`; cupom × pedido × evento → `cupons.historicoDeUsos`; participante × evento → documento de `inscricoes`; ingresso × check-in → `inscricoes.checkIn` |
 
-Trecho do validador da collection `eventos` (`ducktix/database/criar-banco.js`),
-com os `CHECK`s da Fase 1 que ele substitui:
+### 3.10 Redundâncias deliberadas
 
-```js
-eventos: {
-  $and: [
-    { $jsonSchema: {
-        required: ['_id', 'slug', 'nome', 'modalidade', 'status', 'comecaEm', 'terminaEm', 'lotes', …],
-        properties: {
-          modalidade: { bsonType: 'string', enum: ['presencial', 'online', 'hibrido'] },  // ck_evento_modalidade
-          status: { bsonType: 'string', enum: ['rascunho', 'publicado', 'encerrado', 'cancelado'] },
-          lotes: { bsonType: 'array', items: {
-            properties: { precoCentavos: { minimum: 0 }, vagas: { minimum: 1 }, vendidos: { minimum: 0 } } } },
-        } } },
-    { $expr: { $gt: ['$terminaEm', '$comecaEm'] } },                                     // ck_evento_periodo
-    { $or: [                                                                             // ck_evento_local_por_modalidade
-        { modalidade: 'online',     local: null,          formatoOnline: { $ne: null } },
-        { modalidade: 'presencial', local: { $ne: null }, formatoOnline: null },
-        { modalidade: 'hibrido',    local: { $ne: null }, formatoOnline: { $ne: null } } ] },
-    // + ck_lote_estoque (vendidos <= vagas) e ck_lote_janela, aplicados a cada lote com $map
-  ]
-}
+O modelo de documentos troca normalização por leituras de um documento só.
+Cada redundância tem dono e motivo:
+
+| Campo | Motivo |
+|---|---|
+| `eventos.organizador.nome` | A vitrine mostra o organizador sem ler `usuarios` |
+| `eventos.categorias[].nome` | Filtro e exibição da categoria sem ler `categorias` |
+| `eventos.lotes[].vendidos`, `cupons.usos` | Contadores verificados e incrementados de forma atômica na venda e no uso do cupom |
+| `pedidos.itens[].precoUnitarioCentavos`, `inscricoes.precoPagoCentavos` | **Não é redundância**: é o preço histórico, que não muda se o lote for reajustado |
+| `pedidos.itens[].eventoId` | Pedido de um evento sem desmontar os lotes |
+| `inscricoes.lote.nome`, `pedidoCriadoEm`, `pedidoConfirmadoEm`, `compradorId` | Lista de inscritos paginada sem ler pedidos nem eventos; o nome do lote não diverge porque lote com venda não pode ser editado |
+
+### 3.11 Restrições
+
+O MongoDB não tem `CHECK` nem chave estrangeira. Cada tipo de regra tem o seu
+mecanismo:
+
+| Regra | Mecanismo no MongoDB |
+|---|---|
+| Campos obrigatórios, tipos, tamanhos, domínios | `$jsonSchema` (`required`, `bsonType`, `maxLength`, `enum`, `minimum`, `pattern`) |
+| Regras entre campos (período, local × modalidade, `vendidos ≤ vagas`, `usos ≤ limiteUso`) | `$expr` / `$or` no validador |
+| Unicidade global (e-mail, slug, código do ingresso) | índices únicos |
+| Unicidade dentro do documento (nome do lote no evento, um item por lote no pedido) | validador (`$setUnion`) e condição no filtro do update que insere |
+| Remoção em cascata | os subdocumentos saem junto com o documento dono |
+| Remoção bloqueada por referência (lote ou evento com pedidos) | verificação no repositório antes de excluir |
+| Concorrência (estoque, limite de cupom, um check-in por ingresso) | update condicional atômico num único documento |
+
+Um documento que viole o validador é recusado pelo próprio banco
+(`Document failed validation`).
+
+### 3.12 Índices
+
+25 índices, declarados em `criar-banco.js`:
+
+| Coleção | Índice | Tipo | Uso |
+|---|---|---|---|
+| `usuarios` | `{ email: 1 }` | único | login |
+| `tokensRedefinicaoSenha` | `{ expiraEm: 1 }` | **TTL** | remove tokens vencidos |
+| `tokensRedefinicaoSenha` | `{ usuarioId: 1 }` | | tokens do usuário |
+| `categorias` | `{ nome: 1 }`, `{ slug: 1 }` | únicos | filtros da vitrine |
+| `eventos` | `{ slug: 1 }` | único | página pública |
+| `eventos` | `{ status: 1, comecaEm: 1 }` | | vitrine |
+| `eventos` | `{ isHighlighted: 1, status: 1, visibilidade: 1, comecaEm: 1 }` | | destaques |
+| `eventos` | `{ 'organizador.usuarioId': 1, comecaEm: 1 }` | | painel do organizador |
+| `eventos` | `{ 'categorias.nome': 1 }` | | filtro por categoria |
+| `cupons` | `{ codigo: 1, eventosIds: 1 }` | | cupom digitado no checkout |
+| `cupons` | `{ 'historicoDeUsos.eventoId': 1 }`, `{ criadoEm: -1 }` | | relatório de cupons, listagem |
+| `pedidos` | `{ compradorId: 1, status: 1, criadoEm: -1 }` | | carrinho e meus ingressos |
+| `pedidos` | `{ 'itens._id': 1 }`, `{ 'itens.loteId': 1 }`, `{ 'itens.eventoId': 1 }` | | emissão, exclusão de lote/evento, pedidos do evento |
+| `inscricoes` | `{ 'ingresso.codigo': 1 }`, `{ 'ingresso.id': 1 }` | únicos | leitura do QR na portaria |
+| `inscricoes` | `{ eventoId: 1, pedidoCriadoEm: -1 }` | | lista de inscritos paginada |
+| `inscricoes` | `{ eventoId: 1, 'participante.cpf': 1, status: 1 }` | | "este CPF já tem ingresso no evento?" |
+| `inscricoes` | `{ eventoId: 1, 'checkIn.realizadoEm': -1 }` | | últimas entradas |
+| `inscricoes` | `{ itemPedidoId: 1 }`, `{ pedidoId: 1 }`, `{ 'cancelamentos.status': 1, eventoId: 1 }` | | ingressos do pedido, cancelamentos pendentes |
+
+---
+
+## 4. A Aplicação
+
+### 4.1 Interface final
+
+A interface final é uma **aplicação web com interface gráfica**, construída em
+Next.js (App Router) + TypeScript. As leituras são feitas por **Server
+Components** e as escritas por **Server Actions** — funções que rodam no
+servidor e são invocadas diretamente pelos formulários da interface.
+
+> [!important] Sobre a exigência "REST não será aceito como interface final"
+> O sistema **não expõe uma API REST como interface final**. A interface é a
+> própria aplicação gráfica, e a camada de aplicação
+> (`src/server/*/application/`) é chamada diretamente pelas Server Actions. A
+> rota HTTP existente em `src/app/api/uploads` é apenas um adaptador auxiliar
+> para upload de imagens e não acessa o banco.
+
+Arquitetura em camadas, por contexto (`identity`, `event`, `ticketing`,
+`participation`):
+
+```
+domain/            regras de negócio puras (sem banco, HTTP ou React)
+application/       casos de uso — orquestram domínio + ports
+ports/             interfaces de repositório
+infrastructure/    repositórios MongoDB (mongo-*.ts) e integrações
 ```
 
-Um documento que viole a regra é recusado pelo próprio banco
-(`Document failed validation`), como um `CHECK` violado no PostgreSQL.
+Todo acesso ao banco está nos 7 repositórios de `infrastructure/`:
+`mongo-usuarios.ts`, `mongo-catalogo.ts`, `mongo-pedidos.ts`,
+`mongo-cupons.ts`, `mongo-inscricoes.ts`, `mongo-ingressos.ts` e
+`mongo-cancelamentos.ts`.
 
-**Concorrência.** A venda do último ingresso, que na Fase 1 usava
-`SELECT ... FOR UPDATE`, virou um único update que só acontece se ainda houver
-vaga:
+### 4.2 CRUD das entidades
+
+O enunciado define CRUD como **cadastro, consulta, atualização e remoção**.
+
+| # | Entidade | Coleção | C | R | U | D | Onde na aplicação · operação no MongoDB |
+|---|---|---|:--:|:--:|:--:|:--:|---|
+| 1 | Usuário | `usuarios` | ✅ | ✅ | ✅ | ⬜ | `/register`, `/login`, `/account` · `insertOne`, `findOne({ email })`, `findOneAndUpdate({ _id }, { $set })` |
+| 2 | Evento | `eventos` | ✅ | ✅ | ✅ | ✅ | `/organizer/events/new`, `/organizer/events`, `/organizer/events/{id}/edit` · `insertOne` com lotes e categoria, `find`, `findOneAndUpdate`, `deleteOne` (bloqueado se houver pedidos) |
+| 3 | Lote | `eventos.lotes` | ✅ | ✅ | ✅ | ✅ | `/organizer/events/{id}/lotes` · `$push`, `$set` em `lotes.$`, `$pull` — editar e excluir só sem vendas |
+| 4 | Cupom | `cupons` | ✅ | ✅ | 🟡 | ⬜ | `/organizer/events/{id}/coupons` · `insertOne`, `find`, `updateOne({ $set: { ativo } })` — atualização limitada a ativar/desativar |
+| 5 | Pedido | `pedidos` | ✅ | ✅ | ✅ | 🟡 | carrinho → `/checkout/{id}` → pagamento · `insertOne`, `findOneAndUpdate`; remoção lógica (status `cancelado`) |
+| 6 | Pagamento | `pedidos.pagamentos` | ✅ | ✅ | — | — | `/checkout/{id}/payment` · pipeline de update que substitui o pendente e calcula o valor |
+| 7 | Ingresso | `inscricoes.ingresso` | ✅ | ✅ | ✅ | — | emitido na confirmação; `/my-tickets` · `insertOne`; status `cancelado` quando o cancelamento é aprovado |
+| 8 | Participante | `inscricoes.participante` | ✅ | ✅ | ⬜ | ⬜ | criado no checkout; `/organizer/events/{id}/attendees` · `find` paginado |
+| 9 | Cancelamento | `inscricoes.cancelamentos` | ✅ | ✅ | ✅ | — | `/my-tickets/{id}` e `/organizer/events/{id}/cancellations` · `$push` da solicitação; decisão com `$set` em `cancelamentos.$` |
+| 10 | Token de redefinição | `tokensRedefinicaoSenha` | ✅ | ✅ | — | ✅ | `/forgot-password`, `/reset-password` · `insertOne`, `findOne`, `deleteOne` + TTL |
+| 11 | Organizador | `usuarios.organizador` | 🟡 | ✅ | ⬜ | ⬜ | criado junto com o primeiro evento · `findOneAndUpdate({ _id, organizador: null }, { $set })` |
+| 12 | Categoria | `categorias` | ⬜ | ✅ | ⬜ | ⬜ | consumida na criação de evento e na vitrine; **sem tela de cadastro** |
+
+✅ implementado · 🟡 parcial · ⬜ pendente · — não se aplica (registro
+histórico, que não deve ser alterado ou apagado)
+
+> [!warning] Situação declarada honestamente
+> A aplicação **ainda não cobre o CRUD completo de todas as entidades**. As
+> lacunas, as mesmas da Fase 1, estão na seção [8.2](#82-pendente).
+
+### 4.3 Processos de negócio das associações
+
+Cada uma das 6 associações do esquema conceitual tem um processo de negócio
+próprio, não um CRUD genérico.
+
+| # | Associação | Onde fica | Processo de negócio | Operação no MongoDB | Onde |
+|---|---|---|---|---|---|
+| 1 | pedido × lote | `pedidos.itens` | **Adicionar ao carrinho** — valida se o lote está aberto, congela o preço e abre a reserva de 30 min | `$inc` na quantidade do item do mesmo lote, ou `$push` de um item novo com `'itens.loteId': { $ne }` no filtro | `/events/{slug}` |
+| 2 | participante × evento | `inscricoes` | **Emitir ingresso** — na confirmação, uma inscrição por unidade comprada, nominal, e baixa das vagas do lote | `updateOne` condicional em `eventos` (`$inc` em `lotes.$.vendidos`) + `insertOne` em `inscricoes` com participante e ingresso | `/checkout/{id}/payment` |
+| 3 | cupom × pedido × evento | `cupons.historicoDeUsos` | **Aplicar cupom** — valida janela, limite e evento; na confirmação rateia o desconto entre os eventos do pedido | um `updateOne` com `$expr: { $lt: ['$usos', '$limiteUso'] }` no filtro, `$inc: { usos: 1 }` e `$push` no histórico | `/checkout/{id}` |
+| 4 | cupom × evento | `cupons.eventosIds` | **Restringir campanha** — o cupom é criado dentro do evento e só vale nele | `findOne({ codigo, eventosIds: eventoId })` | `/organizer/events/{id}/coupons/new` |
+| 5 | evento × categoria | `eventos.categorias` | **Classificar evento** — define em que trilha da vitrine o evento aparece | gravado no `insertOne` do evento; filtro por `categorias.nome` | assistente de criação e vitrine |
+| 6 | ingresso × check-in | `inscricoes.checkIn` | **Realizar check-in** — valida que o ingresso existe, é do evento e não foi usado; marca presença | `findOne({ 'ingresso.codigo' })` + `updateOne({ _id, checkIn: null }, { $set: { checkIn } })` | `/organizer/events/{id}/check-in` |
+
+Detalhes dos processos com concorrência:
+
+**Baixa de estoque** (`mongo-catalogo.ts`, `registrarVenda`). O teste da vaga e
+o incremento acontecem na mesma operação atômica do documento do evento; se
+outro comprador levou a última vaga, o filtro não casa e a compra é recusada:
 
 ```js
 db.eventos.updateOne(
   { _id: eventoId, lotes: { $elemMatch: { _id: loteId, vendidos: { $lte: vagas - quantidade } } } },
   { $inc: { 'lotes.$.vendidos': quantidade } }
 )
-// modifiedCount === 0 → sem estoque; a compra é recusada
+// modifiedCount === 0 → sem estoque
 ```
 
 Os testes confirmam: 12 confirmações simultâneas de 1 ingresso num lote de 5
-vagas resultam em exatamente 5 vendas. O mesmo padrão garante um check-in por
-ingresso (`checkIn: null` no filtro) e o limite de uso do cupom
-(`usos < limiteUso` no filtro).
+vagas resultam em exatamente 5 vendas.
 
-### 9.4 CRUD e processos de negócio no MongoDB
+**Check-in** (`mongo-inscricoes.ts`, `registrarCheckIn`). O filtro
+`checkIn: null` garante uma entrada por ingresso: a segunda leitura do mesmo
+código não altera nada e a portaria informa "já utilizado".
 
-As telas e regras das seções 4.2 e 4.3 são as mesmas; mudou a operação no
-banco. Os processos das seis tabelas associativas:
+**Cancelamento aprovado** (`mongo-cancelamentos.ts`). Decisão da solicitação,
+status da inscrição e status do ingresso mudam num único `updateOne` sobre o
+documento da inscrição, que só casa se a solicitação ainda estiver
+`solicitado`; em seguida a vaga volta ao lote (`$inc: -1` em
+`lotes.$.vendidos`).
 
-| Associativa (Fase 1) | Processo | Operação no MongoDB |
-|---|---|---|
-| `item_pedido` | Adicionar ao carrinho | `$inc` na quantidade do item do mesmo lote ou `$push` de um item novo em `pedidos.itens` |
-| `inscricao` | Emitir ingresso | `insertOne` em `inscricoes`, com participante e ingresso no mesmo documento |
-| `uso_de_cupom` | Aplicar cupom | `$push` em `historicoDeUsos` + `$inc` em `usos`, num único `updateOne` |
-| `cupom_evento` | Restringir campanha | array `eventosIds`; "vale neste evento?" é `find({codigo, eventosIds: eventoId})` |
-| `evento_categoria` | Classificar evento | array `categorias` embutido no evento: a vitrine recebe a categoria junto com o evento, sem JOIN |
-| `check_in` | Realizar check-in | `updateOne({_id, checkIn: null}, {$set: {checkIn: {...}}})` |
+**Confirmação do pedido.** Não há transação entre coleções: a confirmação
+grava, em sequência, o uso do cupom, a baixa de estoque, os ingressos e o
+status do pedido — cada passo atômico e protegido por filtro —, e um pedido
+já confirmado não pode ser confirmado de novo.
 
-O cancelamento aprovado, que na Fase 1 eram três `UPDATE`s numa transação
-(cancelamento, inscrição e ingresso), é um único `updateOne` no documento da
-inscrição.
+### 4.4 Relatórios do sistema
 
-### 9.5 Os três relatórios no MongoDB
+Os três relatórios são **por evento** e ficam nas abas da página do evento no
+painel do organizador (`/organizer/events/{id}`). Cada um cruza mais de uma
+entidade.
 
-As consultas SQL da seção 4.4 reescritas como pipelines de agregação. Para
-rodar no `mongosh` (`docker compose exec mongo mongosh ducktix`):
+| # | Relatório | Onde | Dados cruzados | Métricas |
+|---|---|---|---|---|
+| 1 | **Participação** | abas *Visão geral* e *Participantes* | `eventos` × `inscricoes` (com ingresso e check-in embutidos) | inscritos, presentes, ausentes (*no-show*), taxa de presença, ocupação |
+| 2 | **Vendas por lote** | aba *Visão geral* | `eventos.lotes` × `pedidos.itens` (pedidos confirmados) | vendidos, vagas, ocupação, receita, ticket médio |
+| 3 | **Cupons do evento** | aba *Cupons* | `cupons` (com vínculo e usos embutidos) × `pedidos` | usos, aproveitamento do limite, pedidos com desconto, desconto concedido |
+
+As agregações abaixo produzem cada relatório. Para rodar no `mongosh`
+(`docker compose exec mongo mongosh ducktix`):
 
 ```js
 const eventoId = db.eventos.findOne({ slug: 'festival-de-inverno-tardio' })._id;
 ```
 
-**Relatório 1 — Participação.** O `$lookup` faz o papel do JOIN com
-`inscricao`; ingresso e check-in já estão dentro de cada inscrição:
+**Relatório 1 — Participação.** O `$lookup` traz as inscrições do evento;
+ingresso e check-in já estão dentro de cada uma:
 
 ```js
 db.eventos.aggregate([
@@ -1094,8 +629,8 @@ db.eventos.aggregate([
     presencaPct: 85, ocupacaoPct: 43 } ]
 ```
 
-**Relatório 2 — Vendas por lote** (pedidos confirmados, receita bruta). `$unwind`
-abre os lotes embutidos e os itens dos pedidos:
+**Relatório 2 — Vendas por lote** (pedidos confirmados; receita bruta, antes
+de cupons). `$unwind` abre os lotes embutidos e os itens dos pedidos:
 
 ```js
 db.eventos.aggregate([
@@ -1124,13 +659,12 @@ db.eventos.aggregate([
   { lote: 'Inteira',   vagas: 2000, vendidos: 612, ocupacaoPct: 31,  receita: 55080, ticketMedio: 90 } ]
 ```
 
-Como cada lote embutido guarda o contador `vendidos`, a tela de visão geral lê
-esse número direto do documento do evento, sem agregar os pedidos; a
-agregação acima é a versão que recalcula a partir dos pedidos, equivalente
-ao SQL.
+Como cada lote guarda o contador `vendidos`, a tela de visão geral lê esse
+número direto do documento do evento; a agregação acima recalcula a partir
+dos pedidos.
 
-**Relatório 3 — Cupons do evento.** O vínculo e os usos estão no próprio
-cupom; o `$lookup` só confere quais pedidos foram confirmados:
+**Relatório 3 — Cupons do evento.** O vínculo com o evento e os usos estão no
+próprio cupom; o `$lookup` só confere quais pedidos foram confirmados:
 
 ```js
 db.cupons.aggregate([
@@ -1152,62 +686,233 @@ db.cupons.aggregate([
     aproveitamentoPct: 0, pedidos: 0, descontoConcedido: 0 } ]
 ```
 
-Os resultados são **idênticos** aos da Fase 1 (seção 4.4). O banco de
-demonstração não tem usos de cupom registrados; eles aparecem ao comprar com
-cupom pela aplicação.
+O banco de demonstração não tem usos de cupom registrados; eles aparecem ao
+comprar com cupom pela aplicação. No vídeo da Fase 2, as três agregações
+rodadas no evento da demonstração dão o mesmo resultado que as telas: 2
+inscritos, 1 presente, 2 ingressos vendidos e R$ 8,00 de desconto do cupom
+`MONGO10`.
 
-### 9.6 Índices
+---
 
-25 índices, declarados em `ducktix/database/criar-banco.js`. Os principais e o
-equivalente da Fase 1:
+## 5. Banco de Dados
 
-| Collection | Índice | Uso | Fase 1 |
-|---|---|---|---|
-| `usuarios` | `email` (único) | login | `usuario.email UNIQUE` |
-| `eventos` | `slug` (único) | página pública do evento | `evento.slug UNIQUE` |
-| `eventos` | `status, comecaEm` | vitrine | `idx_evento_status_comeca` |
-| `eventos` | `organizador.usuarioId, comecaEm` | painel do organizador | `idx_evento_organizador` |
-| `inscricoes` | `ingresso.codigo` (único) | leitura do QR na portaria | `ingresso.codigo UNIQUE` |
-| `inscricoes` | `eventoId, pedidoCriadoEm` | lista de inscritos paginada | `idx_inscricao_evento` |
-| `inscricoes` | `eventoId, participante.cpf, status` | "este CPF já tem ingresso?" | JOIN `inscricao` × `participante` |
-| `pedidos` | `compradorId, status, criadoEm` | carrinho e meus ingressos | `idx_pedido_comprador` |
-| `cupons` | `codigo, eventosIds` | cupom digitado no checkout | JOIN `cupom` × `cupom_evento` |
-| `tokensRedefinicaoSenha` | `expiraEm` (**TTL**) | apaga tokens vencidos sozinho | — (não existia) |
+O banco é criado pelos scripts do repositório e já vem **com dados
+previamente inseridos**, conforme exigido.
 
-A lista completa está em `ducktix/database/README.md`.
+### 5.1 Scripts
 
-### 9.7 Scripts de criação e dados
+| Arquivo | Papel | Como rodar |
+|---|---|---|
+| `ducktix/database/criar-banco.js` | Cria as 7 coleções com os validadores `$jsonSchema` e os 25 índices. Idempotente: rodar de novo só atualiza validadores e garante índices | `pnpm db:setup`, ou pelo mongosh: `docker compose exec mongo mongosh ducktix /database/criar-banco.js` |
+| `ducktix/database/scripts/seed.mjs` | Popula as coleções com os dados de demonstração. Cada documento passa pela validação do banco ao ser inserido | `pnpm db:seed` (`pnpm db:reset` apaga e popula de novo) |
+| `ducktix/database/scripts/conferir.mjs` | Conferência somente leitura: compara as contagens do banco com a fonte dos dados | `pnpm db:conferir` |
+| `ducktix/database/README.md` | Ordem de execução e lista de índices | — |
 
-| Arquivo | Papel |
-|---|---|
-| `ducktix/database/criar-banco.js` | Cria as 7 collections com os validadores e os 25 índices. Idempotente. Roda com `pnpm db:setup` ou direto no `mongosh` |
-| `ducktix/database/scripts/seed.mjs` | Converte o backup da Fase 1 (lido como texto, sem precisar de PostgreSQL) nos documentos; cada documento passa pela validação ao ser inserido. `pnpm db:seed` |
-| `ducktix/database/README.md` | Ordem de execução e lista de índices |
+A fonte do seed é o conjunto de dados de demonstração da Fase 1
+(`database/legacy-postgres/backup.sql`), lido como texto — **não é preciso
+ter PostgreSQL** — e convertido em documentos.
 
-Dados após o seed — os mesmos registros da Fase 1 (seção 5), reorganizados:
+### 5.2 Dados
 
-| Collection | Documentos | Subdocumentos embutidos |
+| Coleção | Documentos | Subdocumentos embutidos |
 |---|---|---|
 | `usuarios` | 29 | 28 organizadores |
 | `categorias` | 13 | — |
 | `eventos` | 30 | 39 lotes, 30 vínculos de categoria |
 | `cupons` | 4 | 3 vínculos com evento, 0 usos |
 | `pedidos` | 3.643 | 3.645 itens, 3.643 pagamentos |
-| `inscricoes` | 9.111 (8.864 ativas) | 9.111 participantes e ingressos, 4.779 check-ins |
+| `inscricoes` | 9.111 (8.864 ativas, 247 canceladas) | 9.111 participantes e ingressos, 4.779 check-ins |
 | `tokensRedefinicaoSenha` | 0 | — |
 
-### 9.8 O que mudou na aplicação
+Receita total representada: **R$ 730.715,00** · Taxa de presença média: **84%**
+nos 16 eventos já realizados.
 
-- Só a camada `infrastructure/` foi reescrita: os 7 repositórios Drizzle
-  deram lugar a 7 repositórios MongoDB com as mesmas interfaces. Domínio,
-  casos de uso, telas e rotas são os da Fase 1.
+> Todos os dados são **sintéticos**. Nenhuma pessoa, organizador ou evento
+> existe; os e-mails usam o domínio `example.com`, reservado pela RFC 2606 e
+> não entregável.
+
+**Contas para a avaliação** (senha `ducktix123`):
+`prefeitura-de-urubici@example.com` (organizador do *Festival de Inverno
+Tardio*, evento com vendas, check-ins e cupom) e `comprador@example.com`
+(participante).
+
+---
+
+## 6. Instruções de Compilação e Execução
+
+Instruções completas, com a lista de ferramentas e como instalá-las, em
+`README.md` (raiz do repositório) — item (c) da entrega. Resumo:
+
+### 6.1 Requisitos
+
+Git, Node.js 20+, pnpm 10+ (ou npm 10+) e Docker com Docker Compose (que
+fornece o MongoDB 8). Sem Docker, um MongoDB 7+ instalado localmente ou um
+cluster MongoDB Atlas também serve. **PostgreSQL não é necessário.**
+
+### 6.2 Banco de dados
+
+```bash
+git clone https://github.com/uBrunoow/ducktix.git
+cd ducktix/ducktix
+docker compose up -d mongo
+cp .env.example .env.local      # MONGODB_URI e MONGODB_DB
+pnpm install
+pnpm db:setup                   # coleções, validação $jsonSchema e índices
+pnpm db:seed                    # dados de demonstração
+```
+
+Conferência:
+
+```bash
+docker compose exec mongo mongosh ducktix --quiet --eval 'printjson({eventos: db.eventos.countDocuments(), inscricoesAtivas: db.inscricoes.countDocuments({status: "ativa"}), checkIns: db.inscricoes.countDocuments({checkIn: {$ne: null}})})'
+```
+
+Esperado: **30 eventos, 8.864 inscrições ativas, 4.779 check-ins**.
+
+O `docker compose` também sobe o **mongo-express** em <http://localhost:8081>,
+para navegar pelas coleções e documentos.
+
+### 6.3 Aplicação
+
+```bash
+pnpm build
+pnpm start       # http://localhost:3000
+pnpm test        # 48 testes de integração contra o MongoDB (database ducktix_test)
+```
+
+Para desenvolvimento, `pnpm dev` no lugar de `build` + `start`.
+
+### 6.4 Roteiro de demonstração
+
+**Participante (vitrine):** `/events` → escolher evento → selecionar lote →
+`/checkout/{id}` (dados dos participantes, cupom, cobrança, método) →
+`/checkout/{id}/payment` (QR do Pix ou boleto) → `/my-tickets` (QR de entrada).
+
+**Organizador (back-office):** `/organizer` (indicadores) →
+`/organizer/events` (lista com ocupação e receita) →
+`/organizer/events/{id}` (visão geral, vendas por lote) → abas *Lotes*,
+*Pedidos*, *Participantes*, *Check-in*, *Cupons* e *Cancelamentos* →
+`/organizer/events/{id}/edit`.
+
+---
+
+## 7. Repositório do Projeto
+
+**Link:** <https://github.com/uBrunoow/ducktix> (público)
+
+| Item exigido (Fase 2) | Onde |
+|---|---|
+| (a) Código-fonte da aplicação | `ducktix/src/` |
+| (b) Scripts de criação do banco de dados | `ducktix/database/criar-banco.js` e `ducktix/database/scripts/seed.mjs` |
+| (c) Instruções de compilação e execução | `README.md` (raiz) |
+
+Nenhum arquivo está compactado. O link permanece público e sem alterações
+após o prazo de entrega.
+
+**Vídeos:** Fase 2 — _link a incluir_ · Fase 1 — <https://youtu.be/fovdRduLR8Y>
+
+---
+
+## 8. Situação da Implementação
+
+Declaração do que está pronto e do que falta, para que a avaliação possa ser
+feita sobre o estado real do sistema.
+
+### 8.1 Completo
+
+- Aplicação operando **só sobre o MongoDB**, em desenvolvimento (Docker) e em
+  produção (MongoDB Atlas, <https://ducktix.vercel.app>).
+- Modelo de documentos com 7 coleções, cobrindo as 18 tabelas da Fase 1, com
+  dicionário de dados (seção 3).
+- Regras de negócio garantidas no banco, não só em código: validadores
+  `$jsonSchema` (tipos, domínios, período, local × modalidade, estoque do
+  lote, teto de uso do cupom, cobrança completa ou ausente), índices únicos e
+  updates condicionais atômicos (estoque, limite do cupom, um check-in por
+  ingresso).
+- Scripts de criação e de carga do banco, com os dados de demonstração.
+- 6 de 6 processos de negócio das associações.
+- Os 3 relatórios exigidos, com interface e agregação equivalente.
+- CRUD completo de evento e lote; fluxo de cancelamento de inscrição
+  (solicitar e decidir).
+- Interface gráfica completa da vitrine e do back-office.
+- 48 testes de integração contra o MongoDB, incluindo concorrência.
+
+### 8.2 Pendente
+
+| Pendência | Impacto na avaliação |
+|---|---|
+| **Remoção (Delete)** de usuário, cupom, participante, organizador e categoria | O enunciado define CRUD incluindo remoção |
+| **Edição completa de cupom** | Hoje só é possível ativar/desativar |
+| **Edição de participante** | Dados ficam como informados no checkout |
+| **CRUD de categoria** | Entidade sem tela de cadastro |
+| **CRUD de organizador** | Criado junto com o primeiro evento; sem tela própria |
+| **Transação entre coleções** | A confirmação do pedido é uma sequência de operações atômicas, não uma transação única |
+
+Pagamento, ingresso e cancelamento são registros históricos: não têm remoção
+por decisão de projeto, para preservar a integridade dos pedidos e dos
+relatórios.
+
+---
+
+## Apêndice A — Migração a partir da Fase 1
+
+Enunciado da Fase 2: *substituir o banco de dados por um banco equivalente em
+um modelo NoSQL e ajustar a aplicação (requisições e consultas ao banco) para
+operar sobre o novo banco.* Relatório técnico completo, com cada consulta SQL
+da Fase 1 e a operação MongoDB que a substitui:
+`ducktix/docs/migracao-postgresql-mongodb.md`.
+
+### A.1 O que mudou na aplicação
+
+- Só a camada `infrastructure/` foi reescrita: os 7 repositórios Drizzle /
+  PostgreSQL deram lugar a 7 repositórios MongoDB com as **mesmas
+  interfaces**. Domínio, casos de uso, telas e rotas são os da Fase 1.
 - Removidos: Drizzle ORM, drivers do PostgreSQL e do Neon, migrations e a
   variável `DATABASE_URL`. A configuração agora é `MONGODB_URI` e
   `MONGODB_DB`.
-- Adicionados 44 testes de integração que rodam contra o MongoDB
-  (`pnpm test`).
+- O backup da Fase 1 virou a fonte de dados do seed; os ids continuam sendo os
+  UUIDs da Fase 1, então links, sessões e QR codes valem nas duas fases.
+- Adicionados os testes de integração contra o MongoDB.
 
-Limitação conhecida: não há transação entre collections. A confirmação do
-pedido grava, em sequência, o uso do cupom, a baixa de estoque, os ingressos e
-o status — cada passo atômico. Na Fase 1 também não havia uma transação
-única envolvendo esses passos.
+### A.2 Tabelas da Fase 1 → coleções
+
+| Tabela (Fase 1) | Onde está na Fase 2 |
+|---|---|
+| `usuario` | `usuarios` |
+| `organizador` | `usuarios.organizador` |
+| `token_redefinicao_senha` | `tokensRedefinicaoSenha` |
+| `categoria` | `categorias` |
+| `evento` | `eventos` |
+| `evento_categoria` | `eventos.categorias` |
+| `lote` | `eventos.lotes` |
+| `cupom` | `cupons` |
+| `cupom_evento` | `cupons.eventosIds` |
+| `uso_de_cupom` | `cupons.historicoDeUsos` |
+| `pedido` (+ 8 colunas `cobranca_*`) | `pedidos` (+ subdocumento `cobranca`) |
+| `item_pedido` | `pedidos.itens` |
+| `pagamento` | `pedidos.pagamentos` |
+| `inscricao` | `inscricoes` |
+| `participante` | `inscricoes.participante` |
+| `ingresso` | `inscricoes.ingresso` |
+| `check_in` | `inscricoes.checkIn` |
+| `cancelamento_de_inscricao` | `inscricoes.cancelamentos` |
+
+### A.3 Restrições e consultas
+
+| PostgreSQL (Fase 1) | MongoDB (Fase 2) |
+|---|---|
+| `NOT NULL`, tipos, `varchar(n)`, `CHECK ... IN (...)` | `$jsonSchema` (`required`, `bsonType`, `maxLength`, `enum`) |
+| `CHECK` entre colunas | `$expr` / `$or` no validador |
+| `PRIMARY KEY`, `UNIQUE` | `_id` e índices únicos |
+| `UNIQUE` dentro do mesmo pai | validador e condição no filtro do update |
+| `FOREIGN KEY ... ON DELETE CASCADE` | subdocumentos saem junto com o documento |
+| `FOREIGN KEY` sem cascade | verificação no repositório antes de excluir |
+| `SELECT ... FOR UPDATE` + transação | update condicional atômico num único documento |
+| `JOIN` | dado embutido (nenhuma leitura extra) ou `$lookup` nas agregações |
+| `GROUP BY` | `$group`, `$size` + `$filter` nas agregações |
+
+Exemplos: a página do evento, que exigia `evento` + `JOIN organizador` + duas
+consultas (lotes e categorias), é um `findOne` em `eventos`; a lista de
+inscritos, que era um JOIN de sete tabelas, é um `find` paginado em
+`inscricoes`; a emissão de um ingresso, que eram três `INSERT`s numa
+transação, é um `insertOne`.
