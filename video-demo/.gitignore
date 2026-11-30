@@ -2,3 +2,7 @@ node_modules/
 renders/
 .hyperframes/
 *.log
+clips/
+rec/raw/
+rec/sheets/
+rec/*.png
