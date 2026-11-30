@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR" data-resolution="landscape">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, height=1080" />
+  <script src="vendor/gsap.min.js"></script>
+  <style>
+    :root { --ground: #f0efe6; --ink: #1d1d1b; --accent: #ffd60a; --muted: #5b5a52; --font-display: "Inter", "Helvetica Neue", Arial, sans-serif; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+    #root { position: relative; width: 1920px; height: 1080px; font-family: var(--font-display); color: var(--ink); }
+    .scene { position: absolute; inset: 0; padding: 96px 140px 160px; opacity: 0; display: flex; flex-direction: column; gap: 28px; }
+    .label { font-size: 26px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-size: 84px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+    .sub { font-size: 36px; color: var(--muted); max-width: 1300px; line-height: 1.35; }
+    .op { font-size: 34px; line-height: 1.4; max-width: 1500px; background: #fff; border-left: 10px solid var(--accent); padding: 22px 28px; border-radius: 8px; }
+    .op b { color: #7a5c00; }
+    .code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 32px; line-height: 1.45; background: #1d1d1b; color: #f5f5ef; padding: 36px 44px; border-radius: 14px; max-width: 1500px; white-space: pre-wrap; }
+    .tbl { border-collapse: collapse; font-size: 28px; background: #fff; border-radius: 10px; overflow: hidden; }
+    .tbl td { padding: 12px 22px; border-bottom: 1px solid #e3e1d6; vertical-align: top; }
+    .tbl tr.th td { background: var(--ink); color: #fff; font-weight: 600; }
+    .shot { max-height: 560px; width: auto; max-width: 1400px; border-radius: 14px; border: 2px solid #d8d6c9; }
+    .fala { position: absolute; left: 140px; right: 140px; bottom: 56px; font-size: 28px; line-height: 1.4; background: rgba(29,29,27,.92); color: #fff; padding: 22px 28px; border-radius: 12px; }
+    .fala span { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="540" data-width="1920" data-height="1080">
+
+    <section class="clip scene" id="s-abertura" data-start="0" data-duration="40" data-track-index="0">
+      <div class="label">1 · Abertura</div>
+      <h1>DuckTix — Fase 2</h1>
+      <img class="shot" src="assets/home.png" alt="">
+      <p class="sub">Sistema de gestão de eventos, ingressos e participantes. Agora sobre MongoDB 8.</p>
+      <div class="fala"><span>Fala:</span> Sou o Bruno Werner e este é o DuckTix. Na fase 1 ele rodava sobre PostgreSQL; na fase 2 troquei o banco por MongoDB 8 e ajustei todas as consultas.</div>
+    </section>
+
+    <section class="clip scene" id="s-modelagem" data-start="40" data-duration="80" data-track-index="1">
+      <div class="label">2 · Do PostgreSQL para o MongoDB</div>
+      <h1>18 tabelas viraram 7 collections</h1>
+      <table class="tbl"><tr class="th"><td>Collection</td><td>Tabelas da fase 1</td><td>Decisão</td></tr><tr class=""><td>usuarios</td><td>usuario, organizador</td><td>organizador embutido (1:1)</td></tr><tr class=""><td>eventos</td><td>evento, lote, evento_categoria</td><td>lotes e categorias embutidos; organizador como referência</td></tr><tr class=""><td>pedidos</td><td>pedido, item_pedido, pagamento</td><td>itens, pagamentos e cobrança embutidos</td></tr><tr class=""><td>inscricoes</td><td>inscricao, participante, ingresso, check_in, cancelamento</td><td>um documento por ingresso; referência ao evento e ao pedido</td></tr><tr class=""><td>cupons</td><td>cupom, cupom_evento, uso_de_cupom</td><td>eventosIds e historicoDeUsos embutidos</td></tr><tr class=""><td>categorias</td><td>categoria</td><td>separada</td></tr><tr class=""><td>tokensRedefinicaoSenha</td><td>token_redefinicao_senha</td><td>separada, com índice TTL</td></tr></table>
+      <div class="fala"><span>Fala:</span> Modelei a partir de como o app lê os dados: o que aparece junto numa tela fica junto num documento. Na fase 1 uma linha da lista de inscritos saía de um JOIN de sete tabelas; agora é um documento só.</div>
+    </section>
+
+    <section class="clip scene" id="s-evento-doc" data-start="120" data-duration="40" data-track-index="2">
+      <div class="label">2 · Documento de evento</div>
+      <h1>db.eventos.findOne({ slug })</h1>
+      <pre class="code">{
+  slug: "festival-de-verao-de-urubici",
+  nome: "Festival de Verão de Urubici 2026",
+  status: "publicado",
+  comecaEm: ISODate("2026-12-12T19:00:00Z"),
+  organizador: { _id, nome },                       // referência
+  lotes: [ { nome, preco, quantidade, vendidos } ], // embutidos
+  categorias: [ ... ]                               // embutidas
+}</pre>
+      <div class="fala"><span>Fala:</span> Os lotes ficam dentro do evento, porque são poucos e aparecem em toda página dele. As inscrições não ficam dentro do evento: um evento pode passar de mil inscrições.</div>
+    </section>
+
+    <section class="clip scene" id="s-script" data-start="160" data-duration="60" data-track-index="3">
+      <div class="label">3 · Script de criação do banco</div>
+      <h1>Num MongoDB local vazio</h1>
+      <pre class="code">$ pnpm db:setup      # 7 collections, validação $jsonSchema e 25 índices
+$ pnpm db:seed       # converte o backup da fase 1 em documentos
+$ pnpm db:conferir   # esperado: 30 eventos · 8.864 inscrições ativas · 4.779 check-ins</pre>
+      <div class="fala"><span>Fala:</span> O MongoDB não tem CREATE TABLE nem CHECK, então cada restrição da fase 1 virou um validador. Um documento que viola a regra é recusado pelo próprio banco.</div>
+    </section>
+
+    <section class="clip scene" id="s-a" data-start="220" data-duration="40" data-track-index="4">
+      <div class="label">4a · Vitrine e página do evento</div>
+      <h1>(a) Vitrine com busca e filtros</h1>
+      <p class="op"><b>MongoDB:</b> find em eventos por status e data (índice status, comecaEm). O detalhe é um findOne({slug}) que já traz lotes, categorias e organizador.</p>
+      <img class="shot" src="assets/vitrine.png" alt="">
+      <div class="fala"><span>Fala:</span> Na fase 1 esta página precisava de JOIN com organizador, lote e categoria. Agora é uma leitura só.</div>
+    </section>
+
+    <section class="clip scene" id="s-a2" data-start="260" data-duration="20" data-track-index="5">
+      <div class="label">4a · Página do evento</div>
+      <h1>(a) Detalhe do evento</h1>
+      <p class="op"><b>MongoDB:</b> findOne({ slug }) em eventos: lotes, categorias e organizador vêm no mesmo documento.</p>
+      <img class="shot" src="assets/evento-detalhe.png" alt="">
+      
+    </section>
+
+    <section class="clip scene" id="s-b" data-start="280" data-duration="20" data-track-index="6">
+      <div class="label">4b · Cadastro e login</div>
+      <h1>(b) Cadastro e login</h1>
+      <p class="op"><b>MongoDB:</b> insertOne em usuarios; índice único em email.</p>
+      <img class="shot" src="assets/cadastro.png" alt="">
+      
+    </section>
+
+    <section class="clip scene" id="s-c" data-start="300" data-duration="70" data-track-index="7">
+      <div class="label">4c · Carrinho, cupom e pagamento</div>
+      <h1>(c) Checkout com cupom e pagamento</h1>
+      <p class="op"><b>MongoDB:</b> $push ou $inc em pedidos.itens; cupom com updateOne filtrando usos &lt; limiteUso; baixa de estoque com $elemMatch e $inc em lotes.$.vendidos; insertOne em inscricoes por ingresso.</p>
+      <div class="fala"><span>Fala:</span> A venda do último ingresso usava SELECT FOR UPDATE. Agora é um update que só acontece se ainda houver vaga. Nos testes, 12 compras simultâneas num lote de 5 vagas resultam em exatamente 5 vendas.</div>
+    </section>
+
+    <section class="clip scene" id="s-d" data-start="370" data-duration="30" data-track-index="8">
+      <div class="label">4d · Meus ingressos e cancelamento</div>
+      <h1>(d) Meus ingressos com QR</h1>
+      <p class="op"><b>MongoDB:</b> find em inscricoes por compradorId; cancelamento como $push em cancelamentos.</p>
+      
+    </section>
+
+    <section class="clip scene" id="s-e" data-start="400" data-duration="40" data-track-index="9">
+      <div class="label">4e · Criar evento com lotes e cupom</div>
+      <h1>(e) Criar evento</h1>
+      <p class="op"><b>MongoDB:</b> insertOne em eventos com lotes embutidos; lote novo com 'lotes.nome': {$ne: nome} no filtro, no lugar do UNIQUE.</p>
+      
+    </section>
+
+    <section class="clip scene" id="s-f" data-start="440" data-duration="30" data-track-index="10">
+      <div class="label">4f · Check-in na portaria</div>
+      <h1>(f) Check-in</h1>
+      <p class="op"><b>MongoDB:</b> updateOne({_id, checkIn: null}, {$set: {checkIn: …}}): um segundo check-in não acha documento.</p>
+      <div class="fala"><span>Fala:</span> O mesmo padrão garante um check-in por ingresso: o filtro exige checkIn nulo.</div>
+    </section>
+
+    <section class="clip scene" id="s-g" data-start="470" data-duration="30" data-track-index="11">
+      <div class="label">4g · Relatórios</div>
+      <h1>(g) Os 3 relatórios</h1>
+      <p class="op"><b>MongoDB:</b> Três pipelines aggregate com $lookup, $unwind e $filter, com o mesmo resultado da tela.</p>
+      <div class="fala"><span>Fala:</span> As três consultas SQL da fase 1 viraram agregações. Rodando a agregação no mongosh para o Festival de Verão de Urubici, o resultado é o mesmo que a tela mostra.</div>
+    </section>
+
+    <section class="clip scene" id="s-fechamento" data-start="500" data-duration="40" data-track-index="12">
+      <div class="label">5 · Fechamento</div>
+      <h1>Testes e repositório</h1>
+      <pre class="code">44 testes de integração rodando contra o MongoDB
+
+Limitação conhecida: não há transação entre collections;
+a confirmação do pedido é uma sequência de passos atômicos.
+
+Código, script de criação e instruções: no repositório</pre>
+      <div class="fala"><span>Fala:</span> Só a camada de infraestrutura mudou: os 7 repositórios do PostgreSQL deram lugar a 7 repositórios MongoDB com as mesmas interfaces. Obrigado.</div>
+    </section>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+tl.set("#s-abertura", { opacity: 0 }, 0);
+tl.to("#s-abertura", { opacity: 1, duration: 0.4 }, 0);
+tl.to("#s-abertura", { opacity: 0, duration: 0.4 }, 39.6);
+tl.set("#s-modelagem", { opacity: 0 }, 0);
+tl.to("#s-modelagem", { opacity: 1, duration: 0.4 }, 40);
+tl.to("#s-modelagem", { opacity: 0, duration: 0.4 }, 119.6);
+tl.set("#s-evento-doc", { opacity: 0 }, 0);
+tl.to("#s-evento-doc", { opacity: 1, duration: 0.4 }, 120);
+tl.to("#s-evento-doc", { opacity: 0, duration: 0.4 }, 159.6);
+tl.set("#s-script", { opacity: 0 }, 0);
+tl.to("#s-script", { opacity: 1, duration: 0.4 }, 160);
+tl.to("#s-script", { opacity: 0, duration: 0.4 }, 219.6);
+tl.set("#s-a", { opacity: 0 }, 0);
+tl.to("#s-a", { opacity: 1, duration: 0.4 }, 220);
+tl.to("#s-a", { opacity: 0, duration: 0.4 }, 259.6);
+tl.set("#s-a2", { opacity: 0 }, 0);
+tl.to("#s-a2", { opacity: 1, duration: 0.4 }, 260);
+tl.to("#s-a2", { opacity: 0, duration: 0.4 }, 279.6);
+tl.set("#s-b", { opacity: 0 }, 0);
+tl.to("#s-b", { opacity: 1, duration: 0.4 }, 280);
+tl.to("#s-b", { opacity: 0, duration: 0.4 }, 299.6);
+tl.set("#s-c", { opacity: 0 }, 0);
+tl.to("#s-c", { opacity: 1, duration: 0.4 }, 300);
+tl.to("#s-c", { opacity: 0, duration: 0.4 }, 369.6);
+tl.set("#s-d", { opacity: 0 }, 0);
+tl.to("#s-d", { opacity: 1, duration: 0.4 }, 370);
+tl.to("#s-d", { opacity: 0, duration: 0.4 }, 399.6);
+tl.set("#s-e", { opacity: 0 }, 0);
+tl.to("#s-e", { opacity: 1, duration: 0.4 }, 400);
+tl.to("#s-e", { opacity: 0, duration: 0.4 }, 439.6);
+tl.set("#s-f", { opacity: 0 }, 0);
+tl.to("#s-f", { opacity: 1, duration: 0.4 }, 440);
+tl.to("#s-f", { opacity: 0, duration: 0.4 }, 469.6);
+tl.set("#s-g", { opacity: 0 }, 0);
+tl.to("#s-g", { opacity: 1, duration: 0.4 }, 470);
+tl.to("#s-g", { opacity: 0, duration: 0.4 }, 499.6);
+tl.set("#s-fechamento", { opacity: 0 }, 0);
+tl.to("#s-fechamento", { opacity: 1, duration: 0.4 }, 500);
+tl.to("#s-fechamento", { opacity: 0, duration: 0.4 }, 539.6);
+    window.__timelines["main"] = tl;
+    tl.seek(0);
+  </script>
+</body>
+</html>
