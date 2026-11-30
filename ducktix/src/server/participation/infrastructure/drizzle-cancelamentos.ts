@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import {
   cancelamentoDeInscricao,
@@ -8,6 +8,7 @@ import {
   pedido,
   ingresso,
   checkIn,
+  lote,
 } from '@/server/db/schema';
 import type { CancelamentoDeInscricao, StatusDeCancelamento } from '../domain/cancelamento';
 import type { CancelamentosRepository } from '../ports/cancelamentos';
@@ -111,7 +112,7 @@ class DrizzleCancelamentosRepository implements CancelamentosRepository {
     status: Extract<StatusDeCancelamento, 'aprovado' | 'negado'>,
   ): Promise<CancelamentoDeInscricao | null> {
     const [linha] = await db
-      .select({ inscricaoId: cancelamentoDeInscricao.inscricaoId })
+      .select({ inscricaoId: cancelamentoDeInscricao.inscricaoId, loteId: inscricao.loteId })
       .from(cancelamentoDeInscricao)
       .innerJoin(inscricao, eq(inscricao.id, cancelamentoDeInscricao.inscricaoId))
       .where(and(eq(cancelamentoDeInscricao.id, cancelamentoId), eq(inscricao.eventoId, eventoId)))
@@ -137,6 +138,11 @@ class DrizzleCancelamentosRepository implements CancelamentosRepository {
           .update(ingresso)
           .set({ status: 'cancelado' })
           .where(eq(ingresso.inscricaoId, linha.inscricaoId));
+        // Devolve a vaga ao lote; o UPDATE condicional acima garante uma devolução só.
+        await tx
+          .update(lote)
+          .set({ vendidos: sql`${lote.vendidos} - 1` })
+          .where(and(eq(lote.id, linha.loteId), gte(lote.vendidos, 1)));
       }
     });
     return this.buscarPorId(cancelamentoId);
